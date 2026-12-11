@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#080B0F">
+<title>Financeiro | KYVON</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 320'%3E%3Cpolygon points='0,117 115,2 115,217 0,320' fill='%230066FF'/%3E%3Cpolygon points='125,120 240,0 352,0 195,152 125,152' fill='%230066FF'/%3E%3Cpolygon points='125,152 195,152 360,320 230,320' fill='%230A5CFF'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#080B0F;--card:#0F141B;--card2:#141B24;--linha:#1E2733;--azul:#0066FF;--azul2:#3D8BFF;--branco:#fff;--cinza:#9CA3AF;--verde:#22C55E;--amarelo:#F5B400;--vermelho:#EF4444}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Montserrat,system-ui,sans-serif;background:var(--bg);color:var(--branco);min-height:100vh;-webkit-font-smoothing:antialiased}
+body:before{content:"";position:fixed;inset:-20% -20% auto auto;width:70vw;height:70vw;background:radial-gradient(circle,rgba(0,102,255,.16),transparent 65%);pointer-events:none;z-index:0}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:18px 16px 110px}
+.rot{font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--azul2)}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.marca{display:flex;align-items:center;gap:10px}
+.marca svg{width:30px;height:27px}
+.marca b{font-size:19px;font-weight:800;letter-spacing:1px}.marca b i{color:var(--azul);font-style:normal}
+.marca small{display:block;font-size:10px;letter-spacing:2.5px;color:var(--cinza);font-weight:600;text-transform:uppercase}
+.sair{background:none;border:1px solid var(--linha);color:var(--cinza);border-radius:10px;padding:8px 12px;font-size:12px;cursor:pointer}
+.mes{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:8px;margin-bottom:14px}
+.mes button{width:42px;height:42px;border-radius:12px;border:0;background:var(--card2);font-size:20px;cursor:pointer}
+.mes strong{font-size:17px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:14px}
+.card .v{font-size:21px;font-weight:800;margin-top:6px;white-space:nowrap}
+.card .s{font-size:11.5px;color:var(--cinza);margin-top:2px}
+.card.ok .v{color:var(--verde)} .card.pend .v{color:var(--amarelo)} .card.atr .v{color:var(--vermelho)} .card.rec .v{color:var(--azul2)}
+.card.atr{cursor:pointer}
+.grafico{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:14px;margin-bottom:14px}
+.barras{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;align-items:end;height:90px;margin-top:12px}
+.barras div{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.barras i{display:block;width:100%;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--azul2),var(--azul));min-height:3px;opacity:.9}
+.barras i.zero{background:var(--linha)}
+.barras div.atual i{box-shadow:0 0 12px rgba(0,102,255,.8)}
+.barras span{font-size:9.5px;color:var(--cinza);font-weight:600}
+.abas{display:flex;gap:6px;background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:5px;margin-bottom:12px}
+.abas button{flex:1;border:0;background:none;padding:10px;border-radius:10px;font-weight:700;font-size:13.5px;color:var(--cinza);cursor:pointer}
+.abas button.on{background:var(--azul);color:#fff}
+.filtros{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.filtros button{border:1px solid var(--linha);background:none;border-radius:99px;padding:7px 13px;font-size:12px;font-weight:600;color:var(--cinza);cursor:pointer}
+.filtros button.on{border-color:var(--azul);color:#fff;background:rgba(0,102,255,.15)}
+.acoes-topo{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn.pri{background:var(--azul);color:#fff;box-shadow:0 6px 20px rgba(0,102,255,.35)}
+.btn.sec{background:var(--card2);border:1px solid var(--linha);color:#fff}
+.btn.ok{background:var(--verde);color:#04210F}
+.btn.perigo{background:none;border:1px solid rgba(239,68,68,.5);color:var(--vermelho)}
+.lista{display:flex;flex-direction:column;gap:8px}
+.item{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:13px 14px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;cursor:pointer}
+.item:hover{border-color:#2B3A4E}
+.item .n{font-weight:700;font-size:15px}
+.item .d{font-size:12.5px;color:var(--cinza)}
+.item .val{font-weight:800;font-size:16px;text-align:right}
+.item .bot{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.5px;padding:3px 9px;border-radius:99px;text-transform:uppercase}
+.chip.pago{background:rgba(34,197,94,.14);color:var(--verde)}
+.chip.pend{background:rgba(245,180,0,.14);color:var(--amarelo)}
+.chip.atr{background:rgba(239,68,68,.14);color:var(--vermelho)}
+.chip.inat{background:var(--card2);color:var(--cinza)}
+.mini{border:1px solid var(--linha);background:var(--card2);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.mini.ok{border-color:rgba(34,197,94,.5);color:var(--verde)}
+.mini.wpp{border-color:rgba(37,211,102,.5);color:#25D366}
+.vazio{text-align:center;color:var(--cinza);padding:34px 10px;font-size:14px;border:1px dashed var(--linha);border-radius:14px}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:5;width:60px;height:60px;border-radius:50%;border:0;background:var(--azul);color:#fff;font-size:32px;box-shadow:0 10px 30px rgba(0,102,255,.5);cursor:pointer}
+/* modal */
+.fundo{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(3px);z-index:10;display:none;align-items:flex-end;justify-content:center}
+.fundo.on{display:flex}
+.modal{background:var(--card);border:1px solid var(--linha);border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.fundo{align-items:center}.modal{border-radius:20px}}
+.modal h3{font-size:18px;margin-bottom:14px}
+.campo{margin-bottom:12px}
+.campo label{display:block;font-size:12px;font-weight:600;color:var(--cinza);margin-bottom:5px}
+.campo input,.campo select,.campo textarea{width:100%;background:var(--bg);border:1px solid var(--linha);border-radius:11px;padding:12px;font-size:15px;outline:none}
+.campo input:focus,.campo select:focus,.campo textarea:focus{border-color:var(--azul)}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.troca{display:flex;background:var(--bg);border:1px solid var(--linha);border-radius:11px;padding:4px;gap:4px}
+.troca button{flex:1;border:0;background:none;padding:10px;border-radius:8px;font-weight:700;color:var(--cinza);cursor:pointer}
+.troca button.on.p{background:var(--verde);color:#04210F}.troca button.on.a{background:var(--amarelo);color:#2A1E00}
+.rodape-modal{display:flex;gap:8px;margin-top:16px}.rodape-modal .btn{flex:1}
+/* login */
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;position:relative;z-index:1}
+.login form{width:100%;max-width:360px;background:var(--card);border:1px solid var(--linha);border-radius:20px;padding:28px 22px;text-align:center}
+.login svg{width:54px;height:48px;margin-bottom:12px;filter:drop-shadow(0 0 18px rgba(0,102,255,.6))}
+.login h1{font-size:22px;margin:6px 0 4px}.login p{font-size:13px;color:var(--cinza);margin-bottom:18px}
+.login input{width:100%;background:var(--bg);border:1px solid var(--linha);border-radius:12px;padding:14px;font-size:16px;text-align:center;margin-bottom:12px;outline:none}
+.login .erro{color:var(--vermelho);font-size:13px;min-height:18px;margin-bottom:8px}
+.aviso{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#fff;color:#080B0F;padding:10px 16px;border-radius:12px;font-weight:700;font-size:13.5px;z-index:20;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.oculto{display:none!important}
+@media(min-width:700px){.cards{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <linearGradient id="k1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3D8BFF"/><stop offset="1" stop-color="#0047D6"/></linearGradient>
+ <linearGradient id="k2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1A6DFF"/><stop offset="1" stop-color="#0052F0"/></linearGradient>
+ <symbol id="k" viewBox="0 0 360 320"><polygon points="0,117 115,2 115,217 0,320" fill="url(#k1)"/><polygon points="125,120 240,0 352,0 195,152 125,152" fill="url(#k2)"/><polygon points="125,152 195,152 360,320 230,320" fill="#0A5CFF"/></symbol>
+</defs></svg>
+
+<!-- Login -->
+<div class="login" id="telaLogin">
+ <form id="formLogin">
+  <svg><use href="#k"/></svg>
+  <div class="rot">Área privada</div>
+  <h1>Financeiro</h1>
+  <p>Digite a sua senha para continuar.</p>
+  <input type="password" id="senha" placeholder="Senha" autocomplete="current-password" required>
+  <div class="erro" id="erroLogin"></div>
+  <button class="btn pri" style="width:100%">Entrar</button>
+ </form>
+</div>
+
+<!-- Painel -->
+<div class="wrap oculto" id="painel">
+ <div class="topo">
+  <div class="marca"><svg><use href="#k"/></svg><div><b>KYVON<i>.</i></b><small>Financeiro</small></div></div>
+  <button class="sair" id="sair">Sair</button>
+ </div>
+
+ <div class="mes"><button id="mesAnt" aria-label="Mês anterior">‹</button><strong id="mesNome"></strong><button id="mesProx" aria-label="Próximo mês">›</button></div>
+
+ <div class="cards">
+  <div class="card ok"><div class="rot">Recebido</div><div class="v" id="cRecebido">–</div><div class="s">no mês</div></div>
+  <div class="card pend"><div class="rot" style="color:var(--amarelo)">A receber</div><div class="v" id="cReceber">–</div><div class="s">vence no mês</div></div>
+  <div class="card atr" id="cardAtr"><div class="rot" style="color:var(--vermelho)">Atrasado</div><div class="v" id="cAtrasado">–</div><div class="s" id="cAtrasadoQ">ver lista</div></div>
+  <div class="card rec"><div class="rot">Mensalidades</div><div class="v" id="cRecorrente">–</div><div class="s" id="cRecorrenteQ">por mês</div></div>
+ </div>
+
+ <div class="grafico"><div class="rot" id="anoTit">Recebido no ano</div><div class="barras" id="barras"></div></div>
+
+ <div class="abas"><button class="on" data-aba="pag">Pagamentos</button><button data-aba="cli">Clientes</button></div>
+
+ <section id="abaPag">
+  <div class="acoes-topo">
+   <button class="btn sec" id="gerar">Lançar mensalidades do mês</button>
+  </div>
+  <div class="filtros" id="filtros">
+   <button class="on" data-f="todos">Todos</button><button data-f="pend">A receber</button><button data-f="pago">Pagos</button><button data-f="atr">Atrasados (todos os meses)</button>
+  </div>
+  <div class="lista" id="listaPag"></div>
+ </section>
+
+ <section id="abaCli" class="oculto">
+  <div class="acoes-topo"><button class="btn pri" id="novoCli">+ Novo cliente</button></div>
+  <div class="lista" id="listaCli"></div>
+ </section>
+</div>
+
+<button class="fab oculto" id="fab" aria-label="Novo pagamento">+</button>
+
+<!-- Modal pagamento -->
+<div class="fundo" id="mPag"><form class="modal" id="formPag">
+ <h3 id="tPag">Novo pagamento</h3>
+ <div class="campo"><label>Cliente</label>
+  <select id="pCliente"></select>
+  <input id="pClienteNome" class="oculto" placeholder="Nome do cliente" style="margin-top:8px">
+ </div>
+ <div class="duas">
+  <div class="campo"><label>Tipo</label><select id="pTipo"></select></div>
+  <div class="campo"><label>Valor (R$)</label><input id="pValor" inputmode="decimal" placeholder="0,00" required></div>
+ </div>
+ <div class="campo"><label>Descrição (opcional)</label><input id="pDesc" placeholder="Ex.: Site da loja, plano Completo"></div>
+ <div class="campo"><label>Situação</label><div class="troca"><button type="button" data-s="0" class="a">A receber</button><button type="button" data-s="1" class="p">Pago</button></div></div>
+ <div class="duas">
+  <div class="campo"><label>Vencimento</label><input type="date" id="pVenc"></div>
+  <div class="campo" id="boxPagoEm"><label>Pago em</label><input type="date" id="pPagoEm"></div>
+ </div>
+ <div class="campo" id="boxForma"><label>Forma de pagamento</label><select id="pForma"></select></div>
+ <div class="campo"><label>Observação (opcional)</label><textarea id="pObs" rows="2"></textarea></div>
+ <div class="rodape-modal"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn pri">Salvar</button></div>
+ <button type="button" class="btn perigo oculto" id="pExcluir" style="width:100%;margin-top:10px">Excluir pagamento</button>
+</form></div>
+
+<!-- Modal cliente -->
+<div class="fundo" id="mCli"><form class="modal" id="formCli">
+ <h3 id="tCli">Novo cliente</h3>
+ <div class="campo"><label>Nome do cliente / empresa</label><input id="cNome" required></div>
+ <div class="campo"><label>WhatsApp (opcional)</label><input id="cWpp" inputmode="tel" placeholder="(99) 99999-9999"></div>
+ <div class="campo"><label>Serviço (opcional)</label><input id="cServ" placeholder="Ex.: Site plano Completo, Marketing"></div>
+ <div class="duas">
+  <div class="campo"><label>Mensalidade (R$)</label><input id="cMens" inputmode="decimal" placeholder="0,00"></div>
+  <div class="campo"><label>Dia do vencimento</label><input id="cDia" type="number" min="1" max="31" placeholder="10"></div>
+ </div>
+ <div class="campo"><label>Situação</label><div class="troca"><button type="button" data-s="1" class="p">Ativo</button><button type="button" data-s="0" class="a">Inativo</button></div></div>
+ <div class="campo"><label>Observação (opcional)</label><textarea id="cObs" rows="2"></textarea></div>
+ <div class="rodape-modal"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn pri">Salvar</button></div>
+ <button type="button" class="btn perigo oculto" id="cExcluir" style="width:100%;margin-top:10px">Excluir cliente</button>
+</form></div>
+
+<!-- Modal marcar pago -->
+<div class="fundo" id="mPagar"><form class="modal" id="formPagar">
+ <h3>Confirmar pagamento</h3>
+ <p id="pagarInfo" style="color:var(--cinza);font-size:14px;margin-bottom:14px"></p>
+ <div class="duas">
+  <div class="campo"><label>Pago em</label><input type="date" id="qData"></div>
+  <div class="campo"><label>Forma</label><select id="qForma"></select></div>
+ </div>
+ <div class="rodape-modal"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn ok">Confirmar</button></div>
+</form></div>
+
+<div class="aviso" id="aviso"></div>
+
+<script>
+const API = "/api/financeiro";
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const $ = (id) => document.getElementById(id);
+let senha = localStorage.getItem("kyvon_fin") || "";
+let TIPOS = [], FORMAS = [], HOJE = "";
+let mes = "", filtro = "todos", clientes = [], pagamentos = [], atrasados = [];
+
+const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dataBR = (s) => s ? s.split("-").reverse().join("/") : "";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const numero = (s) => { s = String(s || "").trim(); return s.includes(",") ? Number(s.replace(/\./g, "").replace(",", ".")) : Number(s); };
+const paraCampo = (v) => v ? Number(v).toFixed(2).replace(".", ",") : "";
+
+function aviso(t) { const a = $("aviso"); a.textContent = t; a.style.display = "block"; clearTimeout(a._t); a._t = setTimeout(() => a.style.display = "none", 2600); }
+
+async function chamar(caminho, metodo = "GET", corpo) {
+  const r = await fetch(API + caminho, { method: metodo, headers: { "Content-Type": "application/json", "x-senha": senha }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { sair(); throw new Error("Senha incorreta"); }
+  if (!r.ok) throw new Error(j.erro || "Erro");
+  return j;
+}
+
+// ===== Login =====
+async function entrar(s) {
+  senha = s;
+  const j = await chamar("/ping");
+  localStorage.setItem("kyvon_fin", s);
+  TIPOS = j.tipos; FORMAS = j.formas; HOJE = j.hoje;
+  if (!mes) mes = HOJE.slice(0, 7);
+  $("telaLogin").classList.add("oculto"); $("painel").classList.remove("oculto"); $("fab").classList.remove("oculto");
+  $("pTipo").innerHTML = TIPOS.map((t) => `<option>${esc(t)}</option>`).join("");
+  $("pForma").innerHTML = $("qForma").innerHTML = FORMAS.map((t) => `<option>${esc(t)}</option>`).join("");
+  await carregarTudo();
+}
+function sair() {
+  localStorage.removeItem("kyvon_fin"); senha = "";
+  $("painel").classList.add("oculto"); $("fab").classList.add("oculto"); $("telaLogin").classList.remove("oculto");
+}
+$("formLogin").onsubmit = async (e) => {
+  e.preventDefault(); $("erroLogin").textContent = "";
+  try { await entrar($("senha").value); $("senha").value = ""; }
+  catch (err) { $("erroLogin").textContent = err.message; $("telaLogin").classList.remove("oculto"); }
+};
+$("sair").onclick = sair;
+
+// ===== Carregar =====
+async function carregarTudo() {
+  const [y, m] = mes.split("-").map(Number);
+  $("mesNome").textContent = MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1) + " de " + y;
+  const [res, pags, cli, atr] = await Promise.all([chamar("/resumo?mes=" + mes), chamar("/pagamentos?mes=" + mes), chamar("/clientes"), chamar("/atrasados")]);
+  pagamentos = pags; clientes = cli; atrasados = atr;
+  $("cRecebido").textContent = brl(res.recebido);
+  $("cReceber").textContent = brl(res.a_receber);
+  $("cAtrasado").textContent = brl(res.atrasado);
+  $("cAtrasadoQ").textContent = res.qtd_atrasados ? res.qtd_atrasados + (res.qtd_atrasados > 1 ? " cobranças · ver" : " cobrança · ver") : "nada atrasado";
+  $("cRecorrente").textContent = brl(res.recorrente);
+  $("cRecorrenteQ").textContent = res.qtd_recorrente + (res.qtd_recorrente === 1 ? " cliente ativo" : " clientes ativos");
+  $("anoTit").textContent = "Recebido em " + y;
+  const porMes = Array(12).fill(0); res.ano.forEach((a) => porMes[Number(a.m) - 1] = a.total);
+  const max = Math.max(...porMes, 1);
+  $("barras").innerHTML = porMes.map((v, i) => `<div class="${i === m - 1 ? "atual" : ""}" title="${MESES[i]}: ${brl(v)}"><i class="${v ? "" : "zero"}" style="height:${Math.max(3, v / max * 72)}px"></i><span>${MESES[i].slice(0, 3)}</span></div>`).join("");
+  desenharPag(); desenharCli(); preencherClientes();
+}
+
+function situacao(p) { return p.pago ? "pago" : (p.vencimento && p.vencimento < HOJE ? "atr" : "pend"); }
+
+function desenharPag() {
+  let lista = filtro === "atr" ? atrasados : pagamentos.filter((p) => filtro === "todos" || (filtro === "pago" ? p.pago : !p.pago));
+  if (!lista.length) { $("listaPag").innerHTML = `<div class="vazio">${filtro === "atr" ? "Nenhuma cobrança atrasada. 🎉" : "Nenhum pagamento neste mês.<br>Toque no <b>+</b> para registrar."}</div>`; return; }
+  $("listaPag").innerHTML = lista.map((p) => {
+    const s = situacao(p);
+    const chip = s === "pago" ? `<span class="chip pago">Pago ${dataBR(p.pago_em)}${p.forma ? " · " + esc(p.forma) : ""}</span>` : s === "atr" ? `<span class="chip atr">Atrasado · venceu ${dataBR(p.vencimento)}</span>` : `<span class="chip pend">Vence ${dataBR(p.vencimento)}</span>`;
+    const cli = clientes.find((c) => c.id === p.cliente_id);
+    const wpp = !p.pago && cli && cli.whatsapp ? `<button class="mini wpp" data-cobrar="${p.id}">Cobrar no WhatsApp</button>` : "";
+    return `<div class="item" data-pag="${p.id}">
+      <div><div class="n">${esc(p.cliente_nome)}</div><div class="d">${esc(p.tipo)}${p.descricao ? " · " + esc(p.descricao) : ""}${p.tipo === "Mensalidade" && p.referencia ? " · " + MESES[Number(p.referencia.slice(5)) - 1] : ""}</div></div>
+      <div class="val">${brl(p.valor)}</div>
+      <div class="bot">${chip}${!p.pago ? `<button class="mini ok" data-pagar="${p.id}">✓ Marcar como pago</button>` : ""}${wpp}</div>
+    </div>`;
+  }).join("");
+}
+
+function desenharCli() {
+  if (!clientes.length) { $("listaCli").innerHTML = `<div class="vazio">Nenhum cliente cadastrado ainda.<br>Cadastre para lançar as mensalidades automaticamente.</div>`; return; }
+  $("listaCli").innerHTML = clientes.map((c) => `<div class="item" data-cli="${c.id}">
+    <div><div class="n">${esc(c.nome)}</div><div class="d">${esc(c.servico || "Sem serviço informado")}${c.mensalidade > 0 ? " · vence dia " + (c.dia_vencimento || 10) : ""}</div></div>
+    <div class="val">${c.mensalidade > 0 ? brl(c.mensalidade) + '<div class="d" style="font-weight:600">por mês</div>' : ""}</div>
+    <div class="bot">${c.ativo ? "" : '<span class="chip inat">Inativo</span>'}<span class="chip pago">Pagou ${brl(c.total_pago)}</span>${c.total_aberto > 0 ? `<span class="chip pend">Em aberto ${brl(c.total_aberto)}</span>` : ""}</div>
+  </div>`).join("");
+}
+
+function preencherClientes() {
+  $("pCliente").innerHTML = `<option value="">Escolha o cliente…</option>` + clientes.filter((c) => c.ativo).map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join("") + `<option value="outro">Outro (digitar o nome)</option>`;
+}
+
+// ===== Navegação =====
+function mudaMes(d) { let [y, m] = mes.split("-").map(Number); m += d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } mes = `${y}-${String(m).padStart(2, "0")}`; carregarTudo().catch((e) => aviso(e.message)); }
+$("mesAnt").onclick = () => mudaMes(-1);
+$("mesProx").onclick = () => mudaMes(1);
+document.querySelectorAll(".abas button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".abas button").forEach((x) => x.classList.toggle("on", x === b));
+  $("abaPag").classList.toggle("oculto", b.dataset.aba !== "pag"); $("abaCli").classList.toggle("oculto", b.dataset.aba !== "cli");
+  $("fab").classList.toggle("oculto", b.dataset.aba !== "pag");
+});
+function setFiltro(f) { filtro = f; document.querySelectorAll("#filtros button").forEach((x) => x.classList.toggle("on", x.dataset.f === f)); desenharPag(); }
+document.querySelectorAll("#filtros button").forEach((b) => b.onclick = () => setFiltro(b.dataset.f));
+$("cardAtr").onclick = () => { document.querySelector('.abas button[data-aba="pag"]').click(); setFiltro("atr"); $("abaPag").scrollIntoView({ behavior: "smooth" }); };
+
+// ===== Modais =====
+function abrir(id) { $(id).classList.add("on"); }
+function fechar() { document.querySelectorAll(".fundo").forEach((f) => f.classList.remove("on")); }
+document.querySelectorAll("[data-fechar]").forEach((b) => b.onclick = fechar);
+document.querySelectorAll(".fundo").forEach((f) => f.onclick = (e) => { if (e.target === f) fechar(); });
+function troca(form, valor) { form.querySelectorAll(".troca button").forEach((b) => b.classList.toggle("on", b.dataset.s === String(valor))); }
+document.querySelectorAll(".troca button").forEach((b) => b.onclick = () => { troca(b.closest("form"), b.dataset.s); if (b.closest("#formPag")) mostraPago(); });
+const valorTroca = (form) => form.querySelector(".troca button.on")?.dataset.s === "1";
+
+// Pagamento
+let editPag = null;
+function mostraPago() { const p = valorTroca($("formPag")); $("boxPagoEm").classList.toggle("oculto", !p); $("boxForma").classList.toggle("oculto", !p); }
+$("pCliente").onchange = () => {
+  const outro = $("pCliente").value === "outro"; $("pClienteNome").classList.toggle("oculto", !outro);
+  const c = clientes.find((x) => String(x.id) === $("pCliente").value);
+  if (c && !editPag && c.mensalidade > 0 && $("pTipo").value === "Mensalidade") $("pValor").value = paraCampo(c.mensalidade);
+};
+$("pTipo").onchange = () => { const c = clientes.find((x) => String(x.id) === $("pCliente").value); if (c && $("pTipo").value === "Mensalidade" && !$("pValor").value && c.mensalidade > 0) $("pValor").value = paraCampo(c.mensalidade); };
+function abrirPag(p) {
+  editPag = p || null;
+  $("tPag").textContent = p ? "Editar pagamento" : "Novo pagamento";
+  $("pExcluir").classList.toggle("oculto", !p);
+  preencherClientes();
+  if (p && p.cliente_id && !clientes.some((c) => c.id === p.cliente_id && c.ativo)) $("pCliente").insertAdjacentHTML("beforeend", `<option value="${p.cliente_id}">${esc(p.cliente_nome)}</option>`);
+  $("pCliente").value = p ? (p.cliente_id || "outro") : "";
+  $("pClienteNome").value = p && !p.cliente_id ? p.cliente_nome : "";
+  $("pClienteNome").classList.toggle("oculto", $("pCliente").value !== "outro");
+  $("pTipo").value = p ? p.tipo : TIPOS[0];
+  $("pValor").value = p ? paraCampo(p.valor) : "";
+  $("pDesc").value = p ? p.descricao || "" : "";
+  $("pVenc").value = p ? p.vencimento || "" : (mes === HOJE.slice(0, 7) ? HOJE : mes + "-10");
+  $("pPagoEm").value = p && p.pago_em ? p.pago_em : HOJE;
+  $("pForma").value = p && p.forma ? p.forma : "Pix";
+  $("pObs").value = p ? p.obs || "" : "";
+  troca($("formPag"), p && p.pago ? 1 : 0); mostraPago();
+  abrir("mPag");
+}
+$("fab").onclick = () => abrirPag();
+$("formPag").onsubmit = async (e) => {
+  e.preventDefault();
+  const sel = $("pCliente").value;
+  if (!sel) return aviso("Escolha o cliente.");
+  const corpo = {
+    cliente_id: sel !== "outro" ? Number(sel) : null, cliente_nome: sel === "outro" ? $("pClienteNome").value : "",
+    tipo: $("pTipo").value, valor: numero($("pValor").value), descricao: $("pDesc").value,
+    vencimento: $("pVenc").value, pago: valorTroca($("formPag")), pago_em: $("pPagoEm").value, forma: $("pForma").value, obs: $("pObs").value,
+    referencia: editPag && editPag.referencia ? editPag.referencia : undefined
+  };
+  if (!(corpo.valor > 0)) return aviso("Informe o valor.");
+  try {
+    await chamar(editPag ? "/pagamentos/" + editPag.id : "/pagamentos", editPag ? "PUT" : "POST", corpo);
+    fechar(); aviso("Pagamento salvo"); await carregarTudo();
+  } catch (err) { aviso(err.message); }
+};
+$("pExcluir").onclick = async () => {
+  if (!editPag || !confirm("Excluir este pagamento?")) return;
+  try { await chamar("/pagamentos/" + editPag.id, "DELETE"); fechar(); aviso("Pagamento excluído"); await carregarTudo(); } catch (err) { aviso(err.message); }
+};
+
+// Marcar como pago / cobrar
+let pagarId = null;
+$("listaPag").onclick = (e) => {
+  const todos = pagamentos.concat(atrasados);
+  const bPagar = e.target.closest("[data-pagar]"), bCobrar = e.target.closest("[data-cobrar]");
+  if (bPagar) {
+    const p = todos.find((x) => x.id === Number(bPagar.dataset.pagar)); pagarId = p.id;
+    $("pagarInfo").textContent = `${p.cliente_nome} · ${p.tipo} · ${brl(p.valor)}`;
+    $("qData").value = HOJE; $("qForma").value = "Pix"; abrir("mPagar"); return;
+  }
+  if (bCobrar) {
+    const p = todos.find((x) => x.id === Number(bCobrar.dataset.cobrar)); const c = clientes.find((x) => x.id === p.cliente_id);
+    let fone = String(c.whatsapp).replace(/\D/g, ""); if (fone.length <= 11) fone = "55" + fone;
+    const venc = p.vencimento < HOJE ? `que venceu em ${dataBR(p.vencimento)}` : `com vencimento em ${dataBR(p.vencimento)}`;
+    const msg = `Olá, ${c.nome.split(" ")[0]}! Tudo bem? Aqui é o Thaylon, da KYVON. Passando para lembrar do pagamento de ${p.tipo.toLowerCase()}${p.descricao ? " (" + p.descricao + ")" : ""}, no valor de ${brl(p.valor)}, ${venc}. Pode pagar por Pix ou cartão. Qualquer dúvida, estou à disposição!`;
+    window.open("https://wa.me/" + fone + "?text=" + encodeURIComponent(msg), "_blank"); return;
+  }
+  const item = e.target.closest("[data-pag]");
+  if (item) abrirPag(todos.find((x) => x.id === Number(item.dataset.pag)));
+};
+$("formPagar").onsubmit = async (e) => {
+  e.preventDefault();
+  try { await chamar(`/pagamentos/${pagarId}/pagar`, "POST", { pago_em: $("qData").value, forma: $("qForma").value }); fechar(); aviso("Pagamento confirmado ✓"); await carregarTudo(); } catch (err) { aviso(err.message); }
+};
+
+// Gerar mensalidades
+$("gerar").onclick = async () => {
+  const [y, m] = mes.split("-").map(Number);
+  if (!confirm(`Lançar as mensalidades de ${MESES[m - 1]} para todos os clientes ativos? (quem já tem não é lançado de novo)`)) return;
+  try { const r = await chamar("/gerar-mensalidades", "POST", { mes }); aviso(r.criadas ? `${r.criadas} mensalidade(s) lançada(s)` : "Nenhuma nova mensalidade para lançar"); await carregarTudo(); } catch (err) { aviso(err.message); }
+};
+
+// Clientes
+let editCli = null;
+function abrirCli(c) {
+  editCli = c || null;
+  $("tCli").textContent = c ? "Editar cliente" : "Novo cliente";
+  $("cExcluir").classList.toggle("oculto", !c);
+  $("cNome").value = c ? c.nome : ""; $("cWpp").value = c ? c.whatsapp || "" : ""; $("cServ").value = c ? c.servico || "" : "";
+  $("cMens").value = c ? paraCampo(c.mensalidade) : ""; $("cDia").value = c && c.dia_vencimento ? c.dia_vencimento : ""; $("cObs").value = c ? c.obs || "" : "";
+  troca($("formCli"), !c || c.ativo ? 1 : 0);
+  abrir("mCli");
+}
+$("novoCli").onclick = () => abrirCli();
+$("listaCli").onclick = (e) => { const it = e.target.closest("[data-cli]"); if (it) abrirCli(clientes.find((c) => c.id === Number(it.dataset.cli))); };
+$("formCli").onsubmit = async (e) => {
+  e.preventDefault();
+  const corpo = { nome: $("cNome").value, whatsapp: $("cWpp").value, servico: $("cServ").value, mensalidade: numero($("cMens").value) || 0, dia_vencimento: $("cDia").value, ativo: valorTroca($("formCli")), obs: $("cObs").value };
+  try { await chamar(editCli ? "/clientes/" + editCli.id : "/clientes", editCli ? "PUT" : "POST", corpo); fechar(); aviso("Cliente salvo"); await carregarTudo(); } catch (err) { aviso(err.message); }
+};
+$("cExcluir").onclick = async () => {
+  if (!editCli || !confirm(`Excluir ${editCli.nome}? Os pagamentos dele continuam registrados.`)) return;
+  try { await chamar("/clientes/" + editCli.id, "DELETE"); fechar(); aviso("Cliente excluído"); await carregarTudo(); } catch (err) { aviso(err.message); }
+};
+
+if (senha) entrar(senha).catch(() => sair());
+</script>
+</body>
+</html>
