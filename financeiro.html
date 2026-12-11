@@ -253,7 +253,7 @@ button,input,select,textarea{font:inherit;color:inherit}
  <p style="color:var(--cinza);font-size:13px;margin:-6px 0 14px">Aparecem no recibo e no aviso de cobrança em PDF. A chave Pix gera o QR Code com o valor certo.</p>
  <div class="campo"><label>Seu nome no recibo</label><input id="gNome" placeholder="Thaylon Gabriel"></div>
  <div class="campo"><label>CPF ou CNPJ (opcional)</label><input id="gDoc" placeholder="Deixe em branco para não mostrar"></div>
- <div class="campo"><label>Chave Pix</label><input id="gPix" placeholder="CPF, CNPJ, e-mail, celular ou chave aleatória"></div>
+ <div class="campo"><label>Chave Pix</label><input id="gPix" placeholder="CPF, CNPJ, e-mail, celular ou chave aleatória"><div id="gPixInfo" style="font-size:12px;margin-top:6px"></div></div>
  <div class="duas">
   <div class="campo"><label>Nome do titular do Pix</label><input id="gPixNome" placeholder="Thaylon Gabriel"></div>
   <div class="campo"><label>Cidade do Pix</label><input id="gPixCidade" placeholder="Imperatriz"></div>
@@ -561,10 +561,19 @@ $("cExcluir").onclick = async () => {
 $("btnCfg").onclick = () => {
   $("gNome").value = CONFIG.emissor_nome || ""; $("gDoc").value = CONFIG.documento || ""; $("gPix").value = CONFIG.pix_chave || "";
   $("gPixNome").value = CONFIG.pix_nome || ""; $("gPixCidade").value = CONFIG.pix_cidade || "";
-  abrir("mCfg");
+  mostrarChave(); abrir("mCfg");
 };
+function mostrarChave() {
+  const k = chavePix($("gPix").value), el = $("gPixInfo");
+  if (!k) { el.textContent = ""; return; }
+  el.style.color = k.erro ? "#F87171" : "#4ADE80";
+  el.textContent = k.erro ? "⚠ " + k.erro : `✓ Vai ser usada como ${k.tipo}: ${k.chave} — confira se é essa mesma a chave cadastrada no seu banco.`;
+}
+$("gPix").oninput = mostrarChave;
 $("formCfg").onsubmit = async (e) => {
   e.preventDefault();
+  const k = chavePix($("gPix").value);
+  if (k && k.erro) { aviso("Chave Pix: " + k.erro); return; }
   try {
     CONFIG = await chamar("/config", "PUT", { emissor_nome: $("gNome").value, documento: $("gDoc").value, pix_chave: $("gPix").value.trim(), pix_nome: $("gPixNome").value, pix_cidade: $("gPixCidade").value });
     fechar(); aviso("Dados salvos");
@@ -592,12 +601,15 @@ function textoMensagem(p) {
   if (p.pago) {
     return `Olá, ${nome}! Tudo bem? Aqui é o Thaylon, da KYVON.\n\nConfirmo o recebimento do seu pagamento:\n\n*${servicoDe(p)}*\n${linhaValor(p)}\nPago em: ${dataBR(p.pago_em)}${p.forma ? " (" + p.forma + ")" : ""}\n\nMuito obrigado pela confiança! Segue o recibo em PDF.`;
   }
-  const comoPagar = CONFIG.pix_chave ? `Você pode pagar pelo Pix (chave: ${CONFIG.pix_chave}) ou no cartão de débito ou crédito.` : "Você pode pagar por Pix ou no cartão de débito ou crédito.";
+  const kp = chavePix(CONFIG.pix_chave);
+  const temPix = kp && kp.chave;
+  const comoPagar = temPix ? `Você pode pagar pelo Pix (chave ${kp.tipo.toLowerCase()}: ${kp.chave}) ou no cartão de débito ou crédito.` : "Você pode pagar por Pix ou no cartão de débito ou crédito.";
+  const copiaCola = temPix ? `\n\n*Pix copia e cola* (copie o código abaixo e cole no app do banco, em Pix > Pix Copia e Cola; o valor já vem preenchido):\n\n${codigoPix(Number(p.valor), "KYV" + String(p.id).padStart(6, "0"))}` : "";
   const atraso = diasAtraso(p);
   const topo = atraso
     ? `Passando para lembrar que o pagamento abaixo está em aberto desde ${dataBR(p.vencimento)}:`
     : `Passando para lembrar do pagamento abaixo, que vence ${p.vencimento === HOJE ? "*hoje*" : "em " + dataBR(p.vencimento)}:`;
-  return `Olá, ${nome}! Tudo bem? Aqui é o Thaylon, da KYVON.\n\n${topo}\n\n*${servicoDe(p)}*\n${linhaValor(p)}\nVencimento: ${dataBR(p.vencimento)}\n\n${comoPagar} Segue o aviso de cobrança em PDF, com o QR Code do Pix.\n\nSe já pagou, pode desconsiderar e me mandar o comprovante. Qualquer dúvida, estou à disposição!`;
+  return `Olá, ${nome}! Tudo bem? Aqui é o Thaylon, da KYVON.\n\n${topo}\n\n*${servicoDe(p)}*\n${linhaValor(p)}\nVencimento: ${dataBR(p.vencimento)}\n\n${comoPagar} Segue o aviso de cobrança em PDF, com o QR Code do Pix.\n\nSe já pagou, pode desconsiderar e me mandar o comprovante. Qualquer dúvida, estou à disposição!${copiaCola}`;
 }
 function linhaValor(p) {
   return p.desconto > 0 ? `Valor: ~${brl(p.valor + p.desconto)}~ *${brl(p.valor)}* (desconto de ${brl(p.desconto)})` : `Valor: *${brl(p.valor)}*`;
@@ -638,8 +650,28 @@ function valorExtenso(v) {
 function campoPix(id, v) { return id + String(v.length).padStart(2, "0") + v; }
 function crc16(t) { let c = 0xFFFF; for (let i = 0; i < t.length; i++) { c ^= t.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) { c = (c & 0x8000) ? ((c << 1) ^ 0x1021) : (c << 1); c &= 0xFFFF; } } return c.toString(16).toUpperCase().padStart(4, "0"); }
 const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, "");
+// Deixa a chave no formato que o banco exige (sem pontos, traços, parênteses; celular com +55)
+function cpfValido(d) {
+  if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = (n) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
+function chavePix(bruta) {
+  const s = String(bruta || "").trim();
+  if (!s) return null;
+  if (s.includes("@")) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? { chave: s.toLowerCase(), tipo: "E-mail" } : { erro: "E-mail inválido" };
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return { chave: s.toLowerCase(), tipo: "Chave aleatória" };
+  const d = s.replace(/\D/g, "");
+  if (s.startsWith("+")) return d.length >= 12 && d.length <= 13 ? { chave: "+" + d, tipo: "Celular" } : { erro: "Celular inválido" };
+  if (d.length === 14) return { chave: d, tipo: "CNPJ" };
+  const pareceFone = /[()]/.test(s) || /\d{4,5}-\d{4}$/.test(s);
+  if (d.length === 11 && cpfValido(d) && !pareceFone) return { chave: d, tipo: "CPF" };
+  if (d.length === 10 || d.length === 11) return { chave: "+55" + d, tipo: "Celular" };
+  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) return { chave: "+" + d, tipo: "Celular" };
+  return { erro: "Não reconheci essa chave. Use CPF, CNPJ, e-mail, celular com DDD ou chave aleatória." };
+}
 function codigoPix(valor, txid) {
-  const conta = campoPix("00", "br.gov.bcb.pix") + campoPix("01", CONFIG.pix_chave.trim());
+  const conta = campoPix("00", "br.gov.bcb.pix") + campoPix("01", chavePix(CONFIG.pix_chave).chave);
   const base = campoPix("00", "01") + campoPix("26", conta) + campoPix("52", "0000") + campoPix("53", "986") + campoPix("54", valor.toFixed(2)) +
     campoPix("58", "BR") + campoPix("59", semAcento(CONFIG.pix_nome || CONFIG.emissor_nome || "KYVON").slice(0, 25) || "KYVON") +
     campoPix("60", semAcento(CONFIG.pix_cidade || "Imperatriz").slice(0, 15) || "IMPERATRIZ") + campoPix("62", campoPix("05", txid.replace(/[^A-Za-z0-9]/g, "").slice(0, 25))) + "6304";
@@ -740,7 +772,8 @@ function montarPDF(p) {
   } else {
     // Como pagar (Pix com QR Code)
     fonte("bold", 11); cor(PRETO); doc.text("Como pagar", M, y); y += 6;
-    if (CONFIG.pix_chave && window.qrcode) {
+    const kp = chavePix(CONFIG.pix_chave);
+    if (kp && kp.chave && window.qrcode) {
       const pix = codigoPix(Number(p.valor), "KYV" + num);
       const qr = qrcode(0, "M"); qr.addData(pix); qr.make();
       const n = qr.getModuleCount(), lado = 46, t = lado / n;
@@ -752,7 +785,7 @@ function montarPDF(p) {
       fonte("normal", 9); cor(PRETO);
       const passos = doc.splitTextToSize("Abra o app do seu banco, escolha Pix > Ler QR Code e aponte para o código ao lado. O valor já vem preenchido.", w2);
       doc.text(passos, x2, y + 12); let y2 = y + 12 + passos.length * 4.3 + 3;
-      fonte("bold", 8); cor(CINZA); doc.text("CHAVE PIX", x2, y2); fonte("normal", 9.5); cor(PRETO); doc.text(CONFIG.pix_chave, x2, y2 + 5); y2 += 11;
+      fonte("bold", 8); cor(CINZA); doc.text("CHAVE PIX", x2, y2); fonte("normal", 9.5); cor(PRETO); doc.text(kp.tipo + ": " + kp.chave, x2, y2 + 5); y2 += 11;
       fonte("bold", 8); cor(CINZA); doc.text("PIX COPIA E COLA", x2, y2);
       fonte("normal", 6.6); cor(PRETO); const cc = doc.splitTextToSize(pix, w2); doc.text(cc, x2, y2 + 4.2);
       y += lado + 14;
