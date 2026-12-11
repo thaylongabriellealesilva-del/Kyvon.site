@@ -152,6 +152,7 @@ async function prepararBanco() {
     ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS dia_semana INT;
     ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS data_inicio DATE;
     ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS data_fim DATE;
+    ALTER TABLE fin_pagamentos ADD COLUMN IF NOT EXISTS desconto NUMERIC(10,2) NOT NULL DEFAULT 0;
     ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS recessos JSONB NOT NULL DEFAULT '[]';
     CREATE TABLE IF NOT EXISTS fin_config (
       chave TEXT PRIMARY KEY,
@@ -192,8 +193,12 @@ function cobravel(c, venc) {
 }
 
 async function lerPagamento(b) {
-  const valor = dinheiro(b.valor);
-  if (!(valor > 0)) throw erroCliente("Informe um valor maior que zero.");
+  // b.valor = valor cheio; b.desconto = desconto em R$. Guardamos o valor final (o que entra no caixa).
+  const cheio = dinheiro(b.valor);
+  if (!(cheio > 0)) throw erroCliente("Informe um valor maior que zero.");
+  const desconto = dinheiro(b.desconto);
+  if (desconto > cheio) throw erroCliente("O desconto não pode ser maior que o valor.");
+  const valor = Math.round((cheio - desconto) * 100) / 100;
   let clienteId = parseInt(b.cliente_id, 10) || null;
   let nome = texto(b.cliente_nome, 120);
   if (clienteId) {
@@ -210,7 +215,7 @@ async function lerPagamento(b) {
   const referencia = tipo === "Mensalidade"
     ? mesValido(b.referencia) || (vencimento || pagoEm || hojeLocal()).slice(0, 7)
     : tipo === "Pagamento semanal" ? (vencimento || pagoEm || hojeLocal()) : null;
-  return { clienteId, nome, tipo, descricao: texto(b.descricao, 200), valor, vencimento, pago, pagoEm, forma, referencia, obs: texto(b.obs, 500) };
+  return { clienteId, nome, tipo, descricao: texto(b.descricao, 200), valor, desconto, vencimento, pago, pagoEm, forma, referencia, obs: texto(b.obs, 500) };
 }
 
 function hojeLocal() {
@@ -339,9 +344,9 @@ api.post("/pagamentos", async (req, res) => {
   try {
     const p = await lerPagamento(req.body || {});
     const r = await pool.query(
-      `INSERT INTO fin_pagamentos (cliente_id, cliente_nome, tipo, descricao, valor, vencimento, pago, pago_em, forma, referencia, obs)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-      [p.clienteId, p.nome, p.tipo, p.descricao, p.valor, p.vencimento, p.pago, p.pagoEm, p.forma, p.referencia, p.obs]);
+      `INSERT INTO fin_pagamentos (cliente_id, cliente_nome, tipo, descricao, valor, vencimento, pago, pago_em, forma, referencia, obs, desconto)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      [p.clienteId, p.nome, p.tipo, p.descricao, p.valor, p.vencimento, p.pago, p.pagoEm, p.forma, p.referencia, p.obs, p.desconto]);
     res.json(r.rows[0]);
   } catch (e) {
     if (e.code === "23505") return res.status(400).json({ erro: "Esse cliente já tem essa cobrança lançada (mesmo mês ou mesma semana)." });
@@ -354,8 +359,8 @@ api.put("/pagamentos/:id", async (req, res) => {
     const p = await lerPagamento(req.body || {});
     const r = await pool.query(
       `UPDATE fin_pagamentos SET cliente_id=$1, cliente_nome=$2, tipo=$3, descricao=$4, valor=$5, vencimento=$6,
-         pago=$7, pago_em=$8, forma=$9, referencia=$10, obs=$11 WHERE id=$12 RETURNING *`,
-      [p.clienteId, p.nome, p.tipo, p.descricao, p.valor, p.vencimento, p.pago, p.pagoEm, p.forma, p.referencia, p.obs, parseInt(req.params.id, 10)]);
+         pago=$7, pago_em=$8, forma=$9, referencia=$10, obs=$11, desconto=$12 WHERE id=$13 RETURNING *`,
+      [p.clienteId, p.nome, p.tipo, p.descricao, p.valor, p.vencimento, p.pago, p.pagoEm, p.forma, p.referencia, p.obs, p.desconto, parseInt(req.params.id, 10)]);
     if (!r.rows[0]) return res.status(404).json({ erro: "Pagamento não encontrado" });
     res.json(r.rows[0]);
   } catch (e) {
@@ -368,10 +373,17 @@ api.post("/pagamentos/:id/pagar", async (req, res) => {
   try {
     const forma = FORMAS.includes(req.body?.forma) ? req.body.forma : "Pix";
     const quando = data(req.body?.pago_em) || hojeLocal();
+    const id = parseInt(req.params.id, 10);
+    const atual = await pool.query("SELECT valor, desconto FROM fin_pagamentos WHERE id = $1", [id]);
+    if (!atual.rows[0]) return res.status(404).json({ erro: "Pagamento não encontrado" });
+    // desconto dado na hora do pagamento (em R$); sem informar, mantém o que já tinha
+    const cheio = atual.rows[0].valor + atual.rows[0].desconto;
+    const desconto = req.body?.desconto === undefined ? atual.rows[0].desconto : dinheiro(req.body.desconto);
+    if (desconto > cheio) throw erroCliente("O desconto não pode ser maior que o valor.");
     const r = await pool.query(
-      "UPDATE fin_pagamentos SET pago = true, pago_em = $1, forma = $2 WHERE id = $3 RETURNING *",
-      [quando, forma, parseInt(req.params.id, 10)]);
-    res.json(r.rows[0] || {});
+      "UPDATE fin_pagamentos SET pago = true, pago_em = $1, forma = $2, desconto = $3, valor = $4 WHERE id = $5 RETURNING *",
+      [quando, forma, desconto, Math.round((cheio - desconto) * 100) / 100, id]);
+    res.json(r.rows[0]);
   } catch (e) { falha(res, e); }
 });
 
