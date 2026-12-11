@@ -26,7 +26,7 @@ if (!pool) console.warn("ATENÇÃO: DATABASE_URL não configurada; o Financeiro 
 
 const app = express();
 app.disable("x-powered-by");
-app.use(express.json({ limit: "50kb" }));
+app.use(express.json({ limit: "300kb" }));
 
 // ===== Site público: só estes arquivos podem ser abertos =====
 const PUBLICOS = {
@@ -227,7 +227,7 @@ const api = express.Router();
 api.use(exigeSenha);
 
 // Dados usados no recibo e no aviso de cobrança (chave Pix, nome, cidade, CPF/CNPJ)
-const CONFIG_CAMPOS = ["pix_chave", "pix_nome", "pix_cidade", "documento", "emissor_nome"];
+const CONFIG_CAMPOS = ["pix_chave", "pix_nome", "pix_cidade", "documento", "emissor_nome", "assinatura"];
 async function lerConfig() {
   const r = await pool.query("SELECT chave, valor FROM fin_config WHERE chave = ANY($1)", [CONFIG_CAMPOS]);
   const cfg = { pix_chave: "", pix_nome: "Thaylon Gabriel", pix_cidade: "Imperatriz", documento: "", emissor_nome: "Thaylon Gabriel" };
@@ -245,9 +245,16 @@ api.put("/config", async (req, res) => {
   try {
     for (const campo of CONFIG_CAMPOS) {
       if (req.body?.[campo] === undefined) continue;
+      let valor;
+      if (campo === "assinatura") {
+        // Imagem PNG da assinatura (em texto base64) ou vazio para apagar
+        valor = String(req.body.assinatura || "");
+        if (valor && (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(valor) || valor.length > 250000))
+          return res.status(400).json({ erro: "Imagem da assinatura inválida ou muito grande." });
+      } else valor = texto(req.body[campo], 120);
       await pool.query(
         "INSERT INTO fin_config (chave, valor) VALUES ($1, $2) ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor",
-        [campo, texto(req.body[campo], 120)]);
+        [campo, valor]);
     }
     res.json(await lerConfig());
   } catch (e) { falha(res, e); }

@@ -65,6 +65,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .mini{border:1px solid var(--linha);background:var(--card2);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer}
 .mini.ok{border-color:rgba(34,197,94,.5);color:var(--verde)}
 .mini.wpp{border-color:rgba(37,211,102,.5);color:#25D366}
+.ass-quadro{display:block;width:100%;aspect-ratio:3/1;background:#fff;border-radius:10px;touch-action:none;cursor:crosshair}
+.ass-dica{font-size:12px;color:var(--cinza);margin-top:6px}
+.ass-botoes{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.ass-botoes .btn{padding:8px 14px;font-size:13px}
 .previa{position:fixed;inset:0;z-index:15;background:rgba(5,7,10,.96);display:none;flex-direction:column}
 .previa.on{display:flex}
 .previa-topo{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--linha)}
@@ -258,7 +262,14 @@ button,input,select,textarea{font:inherit;color:inherit}
   <div class="campo"><label>Nome do titular do Pix</label><input id="gPixNome" placeholder="Thaylon Gabriel"></div>
   <div class="campo"><label>Cidade do Pix</label><input id="gPixCidade" placeholder="Imperatriz"></div>
  </div>
- <p style="font-size:12px;color:var(--cinza);margin:-4px 0 4px">Celular como chave Pix: escreva com +55 e DDD, ex.: +5599981997260.</p>
+ <div class="campo" style="margin-top:12px"><label>Sua assinatura (sai em todos os recibos)</label>
+  <canvas id="gAss" class="ass-quadro" width="600" height="200"></canvas>
+  <div class="ass-dica">Assine com o dedo (ou com o mouse) dentro do quadro branco.</div>
+  <div class="ass-botoes">
+   <button type="button" class="btn sec" id="gAssLimpar">Limpar</button>
+   <label class="btn sec" style="cursor:pointer">Usar foto da assinatura<input type="file" id="gAssFoto" accept="image/*" hidden></label>
+  </div>
+ </div>
  <div class="rodape-modal"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn pri">Salvar</button></div>
 </form></div>
 
@@ -561,8 +572,76 @@ $("cExcluir").onclick = async () => {
 $("btnCfg").onclick = () => {
   $("gNome").value = CONFIG.emissor_nome || ""; $("gDoc").value = CONFIG.documento || ""; $("gPix").value = CONFIG.pix_chave || "";
   $("gPixNome").value = CONFIG.pix_nome || ""; $("gPixCidade").value = CONFIG.pix_cidade || "";
-  mostrarChave(); abrir("mCfg");
+  mostrarChave(); abrir("mCfg"); assCarregar(CONFIG.assinatura);
 };
+
+// ===== Assinatura (desenhada com o dedo ou por foto) =====
+const assCv = $("gAss"), assCtx = assCv.getContext("2d");
+let assMexeu = false, assTem = false, assUlt = null;
+function assLimpar() { assCtx.clearRect(0, 0, assCv.width, assCv.height); assTem = false; }
+let assPendente = "";
+function assCarregar(url) {
+  assLimpar(); assMexeu = false; assPendente = url || "";
+  if (!url) return;
+  assTem = true;
+  const img = new Image();
+  img.onload = () => {
+    const e = Math.min(assCv.width * 0.9 / img.width, assCv.height * 0.85 / img.height);
+    const w = img.width * e, h = img.height * e;
+    assCtx.drawImage(img, (assCv.width - w) / 2, (assCv.height - h) / 2, w, h); assTem = true;
+  };
+  img.src = url;
+}
+function assPonto(ev) {
+  const r = assCv.getBoundingClientRect();
+  return [(ev.clientX - r.left) * assCv.width / r.width, (ev.clientY - r.top) * assCv.height / r.height];
+}
+assCv.addEventListener("pointerdown", (ev) => {
+  ev.preventDefault(); assCv.setPointerCapture(ev.pointerId); assUlt = assPonto(ev);
+  assCtx.fillStyle = "#0B1B3F"; assCtx.beginPath(); assCtx.arc(assUlt[0], assUlt[1], 2, 0, 7); assCtx.fill();
+  assMexeu = assTem = true;
+});
+assCv.addEventListener("pointermove", (ev) => {
+  if (!assUlt) return;
+  const p = assPonto(ev);
+  assCtx.strokeStyle = "#0B1B3F"; assCtx.lineWidth = 4; assCtx.lineCap = assCtx.lineJoin = "round";
+  assCtx.beginPath(); assCtx.moveTo(assUlt[0], assUlt[1]); assCtx.lineTo(p[0], p[1]); assCtx.stroke(); assUlt = p;
+});
+["pointerup", "pointercancel", "pointerleave"].forEach((t) => assCv.addEventListener(t, () => { assUlt = null; }));
+$("gAssLimpar").onclick = () => { assLimpar(); assMexeu = true; };
+// Foto da assinatura no papel: o fundo claro fica transparente e o traço fica escuro
+$("gAssFoto").onchange = (ev) => {
+  const arq = ev.target.files[0]; ev.target.value = "";
+  if (!arq) return;
+  const img = new Image();
+  img.onload = () => {
+    const e = Math.min(1, 1200 / img.width), c = document.createElement("canvas");
+    c.width = Math.round(img.width * e); c.height = Math.round(img.height * e);
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const luz = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11);
+      const alfa = luz > 170 ? 0 : luz < 110 ? 255 : Math.round((170 - luz) / 60 * 255);
+      px[i] = 11; px[i + 1] = 27; px[i + 2] = 63; px[i + 3] = alfa;
+    }
+    x.putImageData(d, 0, 0);
+    assCarregar(assRecortar(c) || ""); assMexeu = true;
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(arq);
+};
+// Corta as sobras transparentes em volta e devolve um PNG leve
+function assRecortar(cv) {
+  const x = cv.getContext("2d"), { width: w, height: h } = cv, px = x.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (px[(y * w + i) * 4 + 3] > 20) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const m = 6; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+  const e = Math.min(1, 500 / (x1 - x0 + 1)), o = document.createElement("canvas");
+  o.width = Math.max(1, Math.round((x1 - x0 + 1) * e)); o.height = Math.max(1, Math.round((y1 - y0 + 1) * e));
+  o.getContext("2d").drawImage(cv, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, o.width, o.height);
+  return o.toDataURL("image/png");
+}
 function mostrarChave() {
   const k = chavePix($("gPix").value), el = $("gPixInfo");
   if (!k) { el.textContent = ""; return; }
@@ -575,7 +654,9 @@ $("formCfg").onsubmit = async (e) => {
   const k = chavePix($("gPix").value);
   if (k && k.erro) { aviso("Chave Pix: " + k.erro); return; }
   try {
-    CONFIG = await chamar("/config", "PUT", { emissor_nome: $("gNome").value, documento: $("gDoc").value, pix_chave: $("gPix").value.trim(), pix_nome: $("gPixNome").value, pix_cidade: $("gPixCidade").value });
+    const dados = { emissor_nome: $("gNome").value, documento: $("gDoc").value, pix_chave: $("gPix").value.trim(), pix_nome: $("gPixNome").value, pix_cidade: $("gPixCidade").value };
+    if (assMexeu) dados.assinatura = assTem ? (assRecortar(assCv) || assPendente) : "";
+    CONFIG = await chamar("/config", "PUT", dados);
     fechar(); aviso("Dados salvos");
   } catch (err) { aviso(err.message); }
 };
@@ -689,7 +770,16 @@ function carregarLibsPDF() {
   return libsPDF;
 }
 
-function montarPDF(p) {
+function medirImagem(url) {
+  return new Promise((ok) => {
+    if (!url) return ok(null);
+    const img = new Image();
+    img.onload = () => ok(img.width && img.height ? { w: img.width, h: img.height } : null);
+    img.onerror = () => ok(null);
+    img.src = url;
+  });
+}
+async function montarPDF(p) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const recibo = p.pago, num = String(p.id).padStart(6, "0");
@@ -761,7 +851,14 @@ function montarPDF(p) {
     const dl = doc.splitTextToSize(decl, W - 2 * M);
     doc.text(dl, M, y, { lineHeightFactor: 1.5 }); y += dl.length * 5.6 + 22;
     const [ay, am, ad] = (p.pago_em || HOJE).split("-");
-    fonte("normal", 9.5); cor(CINZA); doc.text(`Imperatriz - MA, ${Number(ad)} de ${MESES[Number(am) - 1]} de ${ay}.`, W / 2, y - 10, { align: "center" });
+    const ass = await medirImagem(CONFIG.assinatura);
+    if (ass) y += 12;
+    fonte("normal", 9.5); cor(CINZA); doc.text(`Imperatriz - MA, ${Number(ad)} de ${MESES[Number(am) - 1]} de ${ay}.`, W / 2, y - (ass ? 22 : 10), { align: "center" });
+    if (ass) {
+      // assinatura em cima da linha, no máximo 70 x 20 mm
+      const e = Math.min(70 / ass.w, 20 / ass.h), aw = ass.w * e, ah = ass.h * e;
+      doc.addImage(CONFIG.assinatura, "PNG", W / 2 - aw / 2, y + 9 - ah, aw, ah);
+    }
     cor(PRETO, "draw"); doc.setLineWidth(0.3); doc.line(W / 2 - 40, y + 8, W / 2 + 40, y + 8);
     fonte("bold", 10); cor(PRETO); doc.text(emissor, W / 2, y + 13.5, { align: "center" });
     fonte("normal", 8.5); cor(CINZA); doc.text("KYVON - Digital Experience Studio", W / 2, y + 18, { align: "center" });
@@ -825,7 +922,7 @@ async function enviarPDF(p) {
   try {
     aviso("Gerando PDF…");
     await Promise.all([carregarLibsPDF(), carregarPdfJs()]);
-    const doc = montarPDF(p);
+    const doc = await montarPDF(p);
     const nome = (p.pago ? "Recibo " : "Cobranca ") + String(p.id).padStart(6, "0") + " - " + semAcento(p.cliente_nome).toLowerCase().replace(/\s+/g, " ").trim() + ".pdf";
     const blob = doc.output("blob");
     previa = { blob, nome, pagamento: p, arquivo: new File([blob], nome, { type: "application/pdf" }) };
