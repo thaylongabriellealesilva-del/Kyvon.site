@@ -65,6 +65,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .mini{border:1px solid var(--linha);background:var(--card2);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer}
 .mini.ok{border-color:rgba(34,197,94,.5);color:var(--verde)}
 .mini.wpp{border-color:rgba(37,211,102,.5);color:#25D366}
+.recesso{display:grid;grid-template-columns:1fr auto 1fr auto;gap:6px;align-items:center;margin-bottom:6px}
+.recesso input{width:100%;background:var(--bg);border:1px solid var(--linha);border-radius:10px;padding:10px;font-size:14px}
+.recesso span{font-size:12px;color:var(--cinza)}
+.recesso button{border:0;background:none;color:var(--vermelho);font-size:20px;padding:0 6px;cursor:pointer}
+.chip.rec{background:rgba(61,139,255,.15);color:var(--azul2)}
+.mini.doc{border-color:rgba(61,139,255,.55);color:var(--azul2)}
 .vazio{text-align:center;color:var(--cinza);padding:34px 10px;font-size:14px;border:1px dashed var(--linha);border-radius:14px}
 .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:5;width:60px;height:60px;border-radius:50%;border:0;background:var(--azul);color:#fff;font-size:32px;box-shadow:0 10px 30px rgba(0,102,255,.5);cursor:pointer}
 /* modal */
@@ -119,7 +125,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <div class="wrap oculto" id="painel">
  <div class="topo">
   <div class="marca"><svg><use href="#k"/></svg><div><b>KYVON<i>.</i></b><small>Financeiro</small></div></div>
-  <button class="sair" id="sair">Sair</button>
+  <div style="display:flex;gap:6px"><button class="sair" id="btnCfg">Dados do recibo</button><button class="sair" id="sair">Sair</button></div>
  </div>
 
  <div class="mes"><button id="mesAnt" aria-label="Mês anterior">‹</button><strong id="mesNome"></strong><button id="mesProx" aria-label="Próximo mês">›</button></div>
@@ -182,6 +188,15 @@ button,input,select,textarea{font:inherit;color:inherit}
  <div class="campo"><label>Nome do cliente / empresa</label><input id="cNome" required></div>
  <div class="campo"><label>WhatsApp (opcional)</label><input id="cWpp" inputmode="tel" placeholder="(99) 99999-9999"></div>
  <div class="campo"><label>Serviço (opcional)</label><input id="cServ" placeholder="Ex.: Site plano Completo, Marketing"></div>
+ <div class="duas">
+  <div class="campo"><label>Cliente desde</label><input type="date" id="cInicio"></div>
+  <div class="campo"><label>Parou em (se saiu)</label><input type="date" id="cFim"></div>
+ </div>
+ <div class="campo"><label>Recessos (sem trabalho e sem pagamento)</label>
+  <div id="cRecessos"></div>
+  <button type="button" class="mini" id="addRecesso" style="margin-top:6px">+ Adicionar recesso</button>
+ </div>
+ <p style="font-size:12px;color:var(--cinza);margin:-4px 0 12px">As cobranças automáticas só são lançadas entre o início e a saída, pulando os recessos. Ao salvar, as cobranças em aberto fora desse período são apagadas (as pagas ficam).</p>
  <div class="campo"><label>Cobrança</label><div class="troca" id="cPer"><button type="button" data-per="mensal" class="on">Mensal</button><button type="button" data-per="semanal">Semanal</button></div></div>
  <div class="duas">
   <div class="campo"><label id="cMensRot">Valor por mês (R$)</label><input id="cMens" inputmode="decimal" placeholder="0,00"></div>
@@ -206,6 +221,21 @@ button,input,select,textarea{font:inherit;color:inherit}
  <div class="rodape-modal"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn ok">Confirmar</button></div>
 </form></div>
 
+<!-- Modal dados do recibo / Pix -->
+<div class="fundo" id="mCfg"><form class="modal" id="formCfg">
+ <h3>Dados do recibo e do Pix</h3>
+ <p style="color:var(--cinza);font-size:13px;margin:-6px 0 14px">Aparecem no recibo e no aviso de cobrança em PDF. A chave Pix gera o QR Code com o valor certo.</p>
+ <div class="campo"><label>Seu nome no recibo</label><input id="gNome" placeholder="Thaylon Gabriel"></div>
+ <div class="campo"><label>CPF ou CNPJ (opcional)</label><input id="gDoc" placeholder="Deixe em branco para não mostrar"></div>
+ <div class="campo"><label>Chave Pix</label><input id="gPix" placeholder="CPF, CNPJ, e-mail, celular ou chave aleatória"></div>
+ <div class="duas">
+  <div class="campo"><label>Nome do titular do Pix</label><input id="gPixNome" placeholder="Thaylon Gabriel"></div>
+  <div class="campo"><label>Cidade do Pix</label><input id="gPixCidade" placeholder="Imperatriz"></div>
+ </div>
+ <p style="font-size:12px;color:var(--cinza);margin:-4px 0 4px">Celular como chave Pix: escreva com +55 e DDD, ex.: +5599981997260.</p>
+ <div class="rodape-modal"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn pri">Salvar</button></div>
+</form></div>
+
 <div class="aviso" id="aviso"></div>
 
 <script>
@@ -213,7 +243,7 @@ const API = "/api/financeiro";
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const $ = (id) => document.getElementById(id);
 let senha = localStorage.getItem("kyvon_fin") || "";
-let TIPOS = [], FORMAS = [], HOJE = "";
+let TIPOS = [], FORMAS = [], HOJE = "", CONFIG = {};
 let mes = "", filtro = "todos", clientes = [], pagamentos = [], atrasados = [];
 
 const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -237,7 +267,8 @@ async function entrar(s) {
   senha = s;
   const j = await chamar("/ping");
   localStorage.setItem("kyvon_fin", s);
-  TIPOS = j.tipos; FORMAS = j.formas; HOJE = j.hoje;
+  TIPOS = j.tipos; FORMAS = j.formas; HOJE = j.hoje; CONFIG = j.config || {};
+  carregarLibsPDF().catch(() => {});
   if (!mes) mes = HOJE.slice(0, 7);
   $("telaLogin").classList.add("oculto"); $("painel").classList.remove("oculto"); $("fab").classList.remove("oculto");
   $("pTipo").innerHTML = TIPOS.map((t) => `<option>${esc(t)}</option>`).join("");
@@ -282,22 +313,33 @@ function desenharPag() {
   $("listaPag").innerHTML = lista.map((p) => {
     const s = situacao(p);
     const chip = s === "pago" ? `<span class="chip pago">Pago ${dataBR(p.pago_em)}${p.forma ? " · " + esc(p.forma) : ""}</span>` : s === "atr" ? `<span class="chip atr">Atrasado · venceu ${dataBR(p.vencimento)}</span>` : `<span class="chip pend">Vence ${dataBR(p.vencimento)}</span>`;
-    const cli = clientes.find((c) => c.id === p.cliente_id);
-    const wpp = !p.pago && cli && cli.whatsapp ? `<button class="mini wpp" data-cobrar="${p.id}">Cobrar no WhatsApp</button>` : "";
+    const botoes = p.pago
+      ? `<button class="mini doc" data-doc="${p.id}">Recibo em PDF</button><button class="mini wpp" data-msg="${p.id}">Mensagem do recibo</button>`
+      : `<button class="mini ok" data-pagar="${p.id}">✓ Marcar como pago</button><button class="mini doc" data-doc="${p.id}">Cobrança em PDF</button><button class="mini wpp" data-msg="${p.id}">Mensagem de cobrança</button>`;
     return `<div class="item" data-pag="${p.id}">
       <div><div class="n">${esc(p.cliente_nome)}</div><div class="d">${esc(p.tipo)}${p.descricao ? " · " + esc(p.descricao) : ""}${p.tipo === "Mensalidade" && p.referencia ? " · " + MESES[Number(p.referencia.slice(5)) - 1] : ""}</div></div>
       <div class="val">${brl(p.valor)}</div>
-      <div class="bot">${chip}${!p.pago ? `<button class="mini ok" data-pagar="${p.id}">✓ Marcar como pago</button>` : ""}${wpp}</div>
+      <div class="bot">${chip}</div>
+      <div class="bot" style="margin-top:2px">${botoes}</div>
     </div>`;
   }).join("");
 }
 
+function chipsPeriodo(c) {
+  let h = "";
+  if (c.data_fim && c.data_fim < HOJE) h += `<span class="chip inat">Encerrado em ${dataBR(c.data_fim)}</span>`;
+  const atual = (c.recessos || []).find((r) => r.inicio <= HOJE && r.fim >= HOJE);
+  const prox = (c.recessos || []).find((r) => r.inicio > HOJE);
+  if (atual) h += `<span class="chip rec">Em recesso até ${dataBR(atual.fim)}</span>`;
+  else if (prox) h += `<span class="chip rec">Recesso ${dataBR(prox.inicio).slice(0, 5)} a ${dataBR(prox.fim)}</span>`;
+  return h;
+}
 function desenharCli() {
   if (!clientes.length) { $("listaCli").innerHTML = `<div class="vazio">Nenhum cliente cadastrado ainda.<br>Cadastre para lançar as cobranças mensais ou semanais automaticamente.</div>`; return; }
   $("listaCli").innerHTML = clientes.map((c) => `<div class="item" data-cli="${c.id}">
-    <div><div class="n">${esc(c.nome)}</div><div class="d">${esc(c.servico || "Sem serviço informado")}${c.mensalidade > 0 ? (c.periodicidade === "semanal" ? " · semanal, vence toda " + DIAS[c.dia_semana ?? 5] : " · mensal, vence dia " + (c.dia_vencimento || 10)) : ""}</div></div>
+    <div><div class="n">${esc(c.nome)}</div><div class="d">${esc(c.servico || "Sem serviço informado")}${c.mensalidade > 0 ? (c.periodicidade === "semanal" ? " · semanal, vence toda " + DIAS[c.dia_semana ?? 5] : " · mensal, vence dia " + (c.dia_vencimento || 10)) : ""}${c.data_inicio ? "<br>Cliente desde " + dataBR(c.data_inicio) : ""}${c.data_fim ? (c.data_inicio ? " · " : "<br>") + "parou em " + dataBR(c.data_fim) : ""}</div></div>
     <div class="val">${c.mensalidade > 0 ? brl(c.mensalidade) + '<div class="d" style="font-weight:600">' + (c.periodicidade === "semanal" ? "por semana" : "por mês") + '</div>' : ""}</div>
-    <div class="bot">${c.ativo ? "" : '<span class="chip inat">Inativo</span>'}<span class="chip pago">Pagou ${brl(c.total_pago)}</span>${c.total_aberto > 0 ? `<span class="chip pend">Em aberto ${brl(c.total_aberto)}</span>` : ""}</div>
+    <div class="bot">${c.ativo ? "" : '<span class="chip inat">Inativo</span>'}${chipsPeriodo(c)}<span class="chip pago">Pagou ${brl(c.total_pago)}</span>${c.total_aberto > 0 ? `<span class="chip pend">Em aberto ${brl(c.total_aberto)}</span>` : ""}</div>
   </div>`).join("");
 }
 
@@ -386,25 +428,20 @@ $("pExcluir").onclick = async () => {
 let pagarId = null;
 $("listaPag").onclick = (e) => {
   const todos = pagamentos.concat(atrasados);
-  const bPagar = e.target.closest("[data-pagar]"), bCobrar = e.target.closest("[data-cobrar]");
+  const bPagar = e.target.closest("[data-pagar]"), bDoc = e.target.closest("[data-doc]"), bMsg = e.target.closest("[data-msg]");
   if (bPagar) {
     const p = todos.find((x) => x.id === Number(bPagar.dataset.pagar)); pagarId = p.id;
     $("pagarInfo").textContent = `${p.cliente_nome} · ${p.tipo} · ${brl(p.valor)}`;
     $("qData").value = HOJE; $("qForma").value = "Pix"; abrir("mPagar"); return;
   }
-  if (bCobrar) {
-    const p = todos.find((x) => x.id === Number(bCobrar.dataset.cobrar)); const c = clientes.find((x) => x.id === p.cliente_id);
-    let fone = String(c.whatsapp).replace(/\D/g, ""); if (fone.length <= 11) fone = "55" + fone;
-    const venc = p.vencimento < HOJE ? `que venceu em ${dataBR(p.vencimento)}` : `com vencimento em ${dataBR(p.vencimento)}`;
-    const msg = `Olá, ${c.nome.split(" ")[0]}! Tudo bem? Aqui é o Thaylon, da KYVON. Passando para lembrar ${p.tipo.startsWith("Pagamento") ? "do " + p.tipo.toLowerCase() : "do pagamento de " + p.tipo.toLowerCase()}${p.descricao ? " (" + p.descricao + ")" : ""}, no valor de ${brl(p.valor)}, ${venc}. Pode pagar por Pix ou cartão. Qualquer dúvida, estou à disposição!`;
-    window.open("https://wa.me/" + fone + "?text=" + encodeURIComponent(msg), "_blank"); return;
-  }
+  if (bDoc) { enviarPDF(todos.find((x) => x.id === Number(bDoc.dataset.doc))); return; }
+  if (bMsg) { enviarMensagem(todos.find((x) => x.id === Number(bMsg.dataset.msg))); return; }
   const item = e.target.closest("[data-pag]");
   if (item) abrirPag(todos.find((x) => x.id === Number(item.dataset.pag)));
 };
 $("formPagar").onsubmit = async (e) => {
   e.preventDefault();
-  try { await chamar(`/pagamentos/${pagarId}/pagar`, "POST", { pago_em: $("qData").value, forma: $("qForma").value }); fechar(); aviso("Pagamento confirmado ✓"); await carregarTudo(); } catch (err) { aviso(err.message); }
+  try { await chamar(`/pagamentos/${pagarId}/pagar`, "POST", { pago_em: $("qData").value, forma: $("qForma").value }); fechar(); aviso("Pagamento confirmado ✓ Já pode enviar o recibo"); await carregarTudo(); } catch (err) { aviso(err.message); }
 };
 
 // Gerar mensalidades
@@ -416,6 +453,17 @@ $("gerar").onclick = async () => {
 
 // Clientes
 let editCli = null;
+function addRecesso(r) {
+  const d = document.createElement("div"); d.className = "recesso";
+  d.innerHTML = `<input type="date" data-r="inicio" value="${r?.inicio || ""}"><span>até</span><input type="date" data-r="fim" value="${r?.fim || ""}"><button type="button" title="Remover">×</button>`;
+  d.querySelector("button").onclick = () => d.remove();
+  $("cRecessos").appendChild(d);
+}
+$("addRecesso").onclick = () => addRecesso();
+function lerRecessosTela() {
+  return [...document.querySelectorAll("#cRecessos .recesso")].map((d) => ({ inicio: d.querySelector('[data-r="inicio"]').value, fim: d.querySelector('[data-r="fim"]').value }))
+    .filter((r) => r.inicio && r.fim).map((r) => r.inicio <= r.fim ? r : { inicio: r.fim, fim: r.inicio });
+}
 function abrirCli(c) {
   editCli = c || null;
   $("tCli").textContent = c ? "Editar cliente" : "Novo cliente";
@@ -423,6 +471,9 @@ function abrirCli(c) {
   $("cNome").value = c ? c.nome : ""; $("cWpp").value = c ? c.whatsapp || "" : ""; $("cServ").value = c ? c.servico || "" : "";
   $("cMens").value = c ? paraCampo(c.mensalidade) : ""; $("cDia").value = c && c.dia_vencimento ? c.dia_vencimento : ""; $("cObs").value = c ? c.obs || "" : "";
   troca($("formCli"), !c || c.ativo ? 1 : 0);
+  $("cInicio").value = c && c.data_inicio ? c.data_inicio : (c ? "" : HOJE);
+  $("cFim").value = c && c.data_fim ? c.data_fim : "";
+  $("cRecessos").innerHTML = ""; (c && c.recessos || []).forEach(addRecesso);
   setPer(c && c.periodicidade === "semanal" ? "semanal" : "mensal"); $("cSemana").value = c && c.dia_semana != null ? c.dia_semana : 5;
   abrir("mCli");
 }
@@ -430,13 +481,246 @@ $("novoCli").onclick = () => abrirCli();
 $("listaCli").onclick = (e) => { const it = e.target.closest("[data-cli]"); if (it) abrirCli(clientes.find((c) => c.id === Number(it.dataset.cli))); };
 $("formCli").onsubmit = async (e) => {
   e.preventDefault();
-  const corpo = { nome: $("cNome").value, whatsapp: $("cWpp").value, servico: $("cServ").value, mensalidade: numero($("cMens").value) || 0, dia_vencimento: $("cDia").value, periodicidade: perAtual(), dia_semana: Number($("cSemana").value), ativo: valorTroca($("formCli")), obs: $("cObs").value };
-  try { await chamar(editCli ? "/clientes/" + editCli.id : "/clientes", editCli ? "PUT" : "POST", corpo); fechar(); aviso("Cliente salvo"); await carregarTudo(); } catch (err) { aviso(err.message); }
+  const corpo = { nome: $("cNome").value, whatsapp: $("cWpp").value, servico: $("cServ").value, mensalidade: numero($("cMens").value) || 0, dia_vencimento: $("cDia").value, periodicidade: perAtual(), dia_semana: Number($("cSemana").value), data_inicio: $("cInicio").value, data_fim: $("cFim").value, recessos: lerRecessosTela(), ativo: valorTroca($("formCli")), obs: $("cObs").value };
+  try {
+    const r = await chamar(editCli ? "/clientes/" + editCli.id : "/clientes", editCli ? "PUT" : "POST", corpo); fechar();
+    aviso(r.removidas ? `Cliente salvo. ${r.removidas} cobrança(s) em aberto fora do período (antes do início, depois da saída ou em recesso) foram apagadas` : "Cliente salvo");
+    await carregarTudo();
+  } catch (err) { aviso(err.message); }
 };
 $("cExcluir").onclick = async () => {
   if (!editCli || !confirm(`Excluir ${editCli.nome}? Os pagamentos dele continuam registrados.`)) return;
   try { await chamar("/clientes/" + editCli.id, "DELETE"); fechar(); aviso("Cliente excluído"); await carregarTudo(); } catch (err) { aviso(err.message); }
 };
+
+// ===== Dados do recibo / Pix =====
+$("btnCfg").onclick = () => {
+  $("gNome").value = CONFIG.emissor_nome || ""; $("gDoc").value = CONFIG.documento || ""; $("gPix").value = CONFIG.pix_chave || "";
+  $("gPixNome").value = CONFIG.pix_nome || ""; $("gPixCidade").value = CONFIG.pix_cidade || "";
+  abrir("mCfg");
+};
+$("formCfg").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    CONFIG = await chamar("/config", "PUT", { emissor_nome: $("gNome").value, documento: $("gDoc").value, pix_chave: $("gPix").value.trim(), pix_nome: $("gPixNome").value, pix_cidade: $("gPixCidade").value });
+    fechar(); aviso("Dados salvos");
+  } catch (err) { aviso(err.message); }
+};
+
+// ===== Textos =====
+const EMPRESA = { nome: "KYVON", sub: "Digital Experience Studio", whats: "(99) 98199-7260", cidade: "Imperatriz - MA" };
+function servicoDe(p) {
+  let ref = "";
+  if (p.tipo === "Mensalidade" && p.referencia) ref = ` (${MESES[Number(p.referencia.slice(5)) - 1]}/${p.referencia.slice(0, 4)})`;
+  else if (p.tipo === "Pagamento semanal" && p.referencia) ref = ` (semana de ${dataBR(p.referencia).slice(0, 5)})`;
+  return p.tipo + (p.descricao ? " - " + p.descricao : "") + ref;
+}
+function diasAtraso(p) { return p.vencimento && p.vencimento < HOJE ? Math.round((new Date(HOJE) - new Date(p.vencimento)) / 864e5) : 0; }
+function foneDe(p) {
+  const c = clientes.find((x) => x.id === p.cliente_id);
+  let f = String(c?.whatsapp || "").replace(/\D/g, "");
+  if (!f) return "";
+  if (f.length <= 11) f = "55" + f;
+  return f;
+}
+function textoMensagem(p) {
+  const nome = String(p.cliente_nome).split(" ")[0];
+  if (p.pago) {
+    return `Olá, ${nome}! Tudo bem? Aqui é o Thaylon, da KYVON.\n\nConfirmo o recebimento do seu pagamento:\n\n*${servicoDe(p)}*\nValor: *${brl(p.valor)}*\nPago em: ${dataBR(p.pago_em)}${p.forma ? " (" + p.forma + ")" : ""}\n\nMuito obrigado pela confiança! Segue o recibo em PDF.`;
+  }
+  const comoPagar = CONFIG.pix_chave ? `Você pode pagar pelo Pix (chave: ${CONFIG.pix_chave}) ou no cartão de débito ou crédito.` : "Você pode pagar por Pix ou no cartão de débito ou crédito.";
+  const atraso = diasAtraso(p);
+  const topo = atraso
+    ? `Passando para lembrar que o pagamento abaixo está em aberto desde ${dataBR(p.vencimento)}:`
+    : `Passando para lembrar do pagamento abaixo, que vence ${p.vencimento === HOJE ? "*hoje*" : "em " + dataBR(p.vencimento)}:`;
+  return `Olá, ${nome}! Tudo bem? Aqui é o Thaylon, da KYVON.\n\n${topo}\n\n*${servicoDe(p)}*\nValor: *${brl(p.valor)}*\nVencimento: ${dataBR(p.vencimento)}\n\n${comoPagar} Segue o aviso de cobrança em PDF, com o QR Code do Pix.\n\nSe já pagou, pode desconsiderar e me mandar o comprovante. Qualquer dúvida, estou à disposição!`;
+}
+function enviarMensagem(p) {
+  const f = foneDe(p);
+  window.open("https://wa.me/" + (f || "") + "?text=" + encodeURIComponent(textoMensagem(p)), "_blank");
+}
+
+// Valor por extenso (para o recibo)
+function extenso3(n) {
+  const U = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+  const D = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+  const C = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+  if (n === 100) return "cem";
+  const partes = [], c = Math.floor(n / 100), r = n % 100;
+  if (c) partes.push(C[c]);
+  if (r) partes.push(r < 20 ? U[r] : D[Math.floor(r / 10)] + (r % 10 ? " e " + U[r % 10] : ""));
+  return partes.join(" e ");
+}
+function extensoInteiro(n) {
+  if (n === 0) return "zero";
+  const mi = Math.floor(n / 1e6), mil = Math.floor((n % 1e6) / 1000), resto = n % 1000, g = [];
+  if (mi) g.push(extenso3(mi) + (mi > 1 ? " milhões" : " milhão"));
+  if (mil) g.push(mil === 1 ? "mil" : extenso3(mil) + " mil");
+  if (resto) g.push(extenso3(resto));
+  if (g.length > 1 && resto && (resto < 100 || resto % 100 === 0)) return g.slice(0, -1).join(" ") + " e " + g[g.length - 1];
+  return g.join(" ");
+}
+function valorExtenso(v) {
+  const total = Math.round(v * 100), reais = Math.floor(total / 100), cent = total % 100;
+  const r = reais ? extensoInteiro(reais) + (reais === 1 ? " real" : (reais % 1e6 === 0 ? " de reais" : " reais")) : "";
+  const c = cent ? extenso3(cent) + (cent === 1 ? " centavo" : " centavos") : "";
+  return r && c ? r + " e " + c : r || c;
+}
+
+// ===== Pix (BR Code) =====
+function campoPix(id, v) { return id + String(v.length).padStart(2, "0") + v; }
+function crc16(t) { let c = 0xFFFF; for (let i = 0; i < t.length; i++) { c ^= t.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) { c = (c & 0x8000) ? ((c << 1) ^ 0x1021) : (c << 1); c &= 0xFFFF; } } return c.toString(16).toUpperCase().padStart(4, "0"); }
+const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, "");
+function codigoPix(valor, txid) {
+  const conta = campoPix("00", "br.gov.bcb.pix") + campoPix("01", CONFIG.pix_chave.trim());
+  const base = campoPix("00", "01") + campoPix("26", conta) + campoPix("52", "0000") + campoPix("53", "986") + campoPix("54", valor.toFixed(2)) +
+    campoPix("58", "BR") + campoPix("59", semAcento(CONFIG.pix_nome || CONFIG.emissor_nome || "KYVON").slice(0, 25) || "KYVON") +
+    campoPix("60", semAcento(CONFIG.pix_cidade || "Imperatriz").slice(0, 15) || "IMPERATRIZ") + campoPix("62", campoPix("05", txid.replace(/[^A-Za-z0-9]/g, "").slice(0, 25))) + "6304";
+  return base + crc16(base);
+}
+
+// ===== PDF =====
+let libsPDF = null;
+function carregarScript(src) { return new Promise((ok, erro) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = erro; document.head.appendChild(s); }); }
+function carregarLibsPDF() {
+  if (!libsPDF) libsPDF = Promise.all([
+    carregarScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"),
+    carregarScript("https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js")
+  ]).catch((e) => { libsPDF = null; throw e; });
+  return libsPDF;
+}
+
+function montarPDF(p) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const recibo = p.pago, num = String(p.id).padStart(6, "0");
+  const AZUL = [0, 102, 255], PRETO = [8, 11, 15], CINZA = [107, 114, 128], CLARO = [243, 245, 248], LINHA = [226, 230, 236];
+  const cor = (c, tipo = "text") => tipo === "text" ? doc.setTextColor(...c) : tipo === "fill" ? doc.setFillColor(...c) : doc.setDrawColor(...c);
+  const fonte = (estilo, tam) => { doc.setFont("helvetica", estilo); doc.setFontSize(tam); };
+  const W = 210, M = 15;
+
+  // Cabeçalho escuro com o K da KYVON
+  cor(PRETO, "fill"); doc.rect(0, 0, W, 40, "F");
+  cor(AZUL, "fill"); doc.rect(0, 40, W, 1.2, "F");
+  const k = (pts, cr) => { const s = 17 / 360, ox = M, oy = 11; const d = []; for (let i = 1; i < pts.length; i++) d.push([(pts[i][0] - pts[i - 1][0]) * s, (pts[i][1] - pts[i - 1][1]) * s]); doc.setFillColor(...cr); doc.lines(d, ox + pts[0][0] * s, oy + pts[0][1] * s, [1, 1], "F", true); };
+  k([[0, 117], [115, 2], [115, 217], [0, 320]], [37, 118, 255]);
+  k([[125, 120], [240, 0], [352, 0], [195, 152], [125, 152]], [20, 100, 255]);
+  k([[125, 152], [195, 152], [360, 320], [230, 320]], [10, 92, 255]);
+  fonte("bold", 21); cor([255, 255, 255]); doc.text("KYVON", M + 22, 21.5);
+  cor(AZUL); doc.text(".", M + 22 + doc.getTextWidth("KYVON"), 21.5);
+  fonte("normal", 6.6); cor([156, 163, 175]); doc.text("D I G I T A L   E X P E R I E N C E   S T U D I O", M + 22, 27);
+  fonte("bold", 13.5); cor([255, 255, 255]); doc.text(recibo ? "RECIBO DE PAGAMENTO" : "AVISO DE COBRANÇA", W - M, 17, { align: "right" });
+  fonte("bold", 10.5); cor([61, 139, 255]); doc.text("Nº " + num, W - M, 24, { align: "right" });
+  fonte("normal", 8); cor([156, 163, 175]); doc.text("Emitido em " + dataBR(HOJE), W - M, 30, { align: "right" });
+
+  // Prestador e cliente
+  let y = 50;
+  const caixa = (x, w, titulo, linhas) => {
+    cor(LINHA, "draw"); doc.setLineWidth(0.3); doc.roundedRect(x, y, w, 34, 2, 2, "S");
+    fonte("bold", 7); cor(AZUL); doc.text(titulo, x + 5, y + 7);
+    linhas.forEach((l, i) => { fonte(i === 0 ? "bold" : "normal", i === 0 ? 11 : 8.8); cor(i === 0 ? PRETO : CINZA); doc.text(doc.splitTextToSize(l, w - 10)[0], x + 5, y + 14 + i * 5.2); });
+  };
+  const emissor = CONFIG.emissor_nome || "Thaylon Gabriel";
+  caixa(M, 88, "PRESTADOR DO SERVIÇO", [emissor, "KYVON - Digital Experience Studio", CONFIG.documento ? "CPF/CNPJ: " + CONFIG.documento : EMPRESA.cidade, "WhatsApp " + EMPRESA.whats].filter(Boolean));
+  const cli = clientes.find((x) => x.id === p.cliente_id);
+  caixa(M + 92, 88, "CLIENTE", [p.cliente_nome, cli?.whatsapp ? "WhatsApp " + cli.whatsapp : "", cli?.servico || ""].filter(Boolean));
+  y += 44;
+
+  // Destaque: valor, vencimento/pagamento, situação
+  const cel = (x, w, rot, val, corVal) => { fonte("bold", 6.8); cor(CINZA); doc.text(rot, x + 5, y + 7); fonte("bold", 13); cor(corVal || PRETO); doc.text(val, x + 5, y + 15); };
+  cor(CLARO, "fill"); doc.roundedRect(M, y, W - 2 * M, 21, 2, 2, "F");
+  const atraso = diasAtraso(p);
+  cel(M, 60, recibo ? "VALOR PAGO" : "VALOR A PAGAR", brl(p.valor), AZUL);
+  cel(M + 62, 58, recibo ? "PAGO EM" : "VENCIMENTO", dataBR(recibo ? p.pago_em : p.vencimento) || "-");
+  cel(M + 120, 60, "SITUAÇÃO", recibo ? "PAGO" : atraso ? `VENCIDO HÁ ${atraso} ${atraso === 1 ? "DIA" : "DIAS"}` : "A VENCER", recibo ? [22, 163, 74] : atraso ? [220, 38, 38] : [202, 138, 4]);
+  y += 31;
+
+  // Tabela do serviço
+  fonte("bold", 7); cor(PRETO, "fill"); doc.rect(M, y, W - 2 * M, 8, "F"); cor([255, 255, 255]);
+  doc.text("DESCRIÇÃO DO SERVIÇO", M + 4, y + 5.3); doc.text("QTD.", 140, y + 5.3, { align: "center" }); doc.text("VALOR", W - M - 4, y + 5.3, { align: "right" });
+  y += 8;
+  fonte("normal", 9.5); cor(PRETO);
+  const desc = doc.splitTextToSize(servicoDe(p), 105);
+  const alt = Math.max(11, desc.length * 4.6 + 6);
+  doc.text(desc, M + 4, y + 7); doc.text("1", 140, y + 7, { align: "center" }); fonte("bold", 9.5); doc.text(brl(p.valor), W - M - 4, y + 7, { align: "right" });
+  y += alt; cor(LINHA, "draw"); doc.line(M, y, W - M, y);
+  if (p.obs) { y += 6; fonte("italic", 8.5); cor(CINZA); const o = doc.splitTextToSize("Obs.: " + p.obs, W - 2 * M - 8); doc.text(o, M + 4, y); y += o.length * 4; }
+  y += 7;
+  fonte("bold", 9); cor(CINZA); doc.text(recibo ? "TOTAL PAGO" : "TOTAL", 140, y + 4, { align: "center" });
+  fonte("bold", 15); cor(AZUL); doc.text(brl(p.valor), W - M - 4, y + 5, { align: "right" });
+  y += 16;
+
+  if (recibo) {
+    // Declaração de recebimento + assinatura
+    fonte("normal", 10.5); cor(PRETO);
+    const decl = `Recebi de ${p.cliente_nome} a importância de ${brl(p.valor)} (${valorExtenso(p.valor)}), referente a ${servicoDe(p)}, paga em ${dataBR(p.pago_em)}${p.forma ? " via " + p.forma : ""}. Para maior clareza, firmo o presente recibo, dando plena quitação do valor acima.`;
+    const dl = doc.splitTextToSize(decl, W - 2 * M);
+    doc.text(dl, M, y, { lineHeightFactor: 1.5 }); y += dl.length * 5.6 + 22;
+    const [ay, am, ad] = (p.pago_em || HOJE).split("-");
+    fonte("normal", 9.5); cor(CINZA); doc.text(`Imperatriz - MA, ${Number(ad)} de ${MESES[Number(am) - 1]} de ${ay}.`, W / 2, y - 10, { align: "center" });
+    cor(PRETO, "draw"); doc.setLineWidth(0.3); doc.line(W / 2 - 40, y + 8, W / 2 + 40, y + 8);
+    fonte("bold", 10); cor(PRETO); doc.text(emissor, W / 2, y + 13.5, { align: "center" });
+    fonte("normal", 8.5); cor(CINZA); doc.text("KYVON - Digital Experience Studio", W / 2, y + 18, { align: "center" });
+    // carimbo PAGO
+    doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.18 }));
+    fonte("bold", 46); cor([22, 163, 74]); doc.text("PAGO", 150, 207, { angle: 18 });
+    doc.restoreGraphicsState();
+  } else {
+    // Como pagar (Pix com QR Code)
+    fonte("bold", 11); cor(PRETO); doc.text("Como pagar", M, y); y += 6;
+    if (CONFIG.pix_chave && window.qrcode) {
+      const pix = codigoPix(Number(p.valor), "KYV" + num);
+      const qr = qrcode(0, "M"); qr.addData(pix); qr.make();
+      const n = qr.getModuleCount(), lado = 46, t = lado / n;
+      cor(LINHA, "draw"); doc.roundedRect(M, y, lado + 8, lado + 8, 2, 2, "S");
+      cor(PRETO, "fill");
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) doc.rect(M + 4 + c * t, y + 4 + r * t, t + 0.02, t + 0.02, "F");
+      const x2 = M + lado + 16, w2 = W - M - x2;
+      fonte("bold", 10); cor(AZUL); doc.text("Pix com QR Code", x2, y + 6);
+      fonte("normal", 9); cor(PRETO);
+      const passos = doc.splitTextToSize("Abra o app do seu banco, escolha Pix > Ler QR Code e aponte para o código ao lado. O valor já vem preenchido.", w2);
+      doc.text(passos, x2, y + 12); let y2 = y + 12 + passos.length * 4.3 + 3;
+      fonte("bold", 8); cor(CINZA); doc.text("CHAVE PIX", x2, y2); fonte("normal", 9.5); cor(PRETO); doc.text(CONFIG.pix_chave, x2, y2 + 5); y2 += 11;
+      fonte("bold", 8); cor(CINZA); doc.text("PIX COPIA E COLA", x2, y2);
+      fonte("normal", 6.6); cor(PRETO); const cc = doc.splitTextToSize(pix, w2); doc.text(cc, x2, y2 + 4.2);
+      y += lado + 14;
+    } else {
+      fonte("normal", 9.5); cor(PRETO); doc.text("Pix ou cartão de débito ou crédito. Fale comigo no WhatsApp " + EMPRESA.whats + ".", M, y + 2); y += 10;
+    }
+    fonte("normal", 9.5); cor(CINZA);
+    const nota = doc.splitTextToSize("Também aceitamos cartão de débito ou crédito. Se você já fez o pagamento, desconsidere este aviso e envie o comprovante pelo WhatsApp " + EMPRESA.whats + ".", W - 2 * M);
+    doc.text(nota, M, y); y += nota.length * 4.6;
+  }
+
+  // Rodapé: sem valor fiscal
+  const yr = 262;
+  cor(CLARO, "fill"); doc.roundedRect(M, yr, W - 2 * M, 17, 2, 2, "F");
+  fonte("bold", 8.5); cor(PRETO); doc.text("DOCUMENTO SEM VALOR FISCAL", W / 2, yr + 6.5, { align: "center" });
+  fonte("normal", 7.8); cor(CINZA);
+  doc.text(recibo ? "Este recibo comprova o pagamento entre as partes e não substitui nota fiscal." : "Este aviso não é boleto nem nota fiscal. Serve apenas para lembrar o pagamento combinado.", W / 2, yr + 11.5, { align: "center" });
+  fonte("normal", 7); cor([156, 163, 175]);
+  doc.text("KYVON · Digital Experience Studio · Imperatriz - MA · WhatsApp " + EMPRESA.whats, W / 2, 289, { align: "center" });
+  return doc;
+}
+
+async function enviarPDF(p) {
+  try {
+    aviso("Gerando PDF…");
+    await carregarLibsPDF();
+    const doc = montarPDF(p);
+    const nomeArq = (p.pago ? "Recibo " : "Cobranca ") + String(p.id).padStart(6, "0") + " - " + semAcento(p.cliente_nome).toLowerCase().replace(/\s+/g, " ").trim() + ".pdf";
+    const blob = doc.output("blob");
+    const arquivo = new File([blob], nomeArq, { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+      try { await navigator.share({ files: [arquivo], title: nomeArq }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = nomeArq; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    aviso("PDF baixado. Anexe no WhatsApp do cliente.");
+  } catch (err) { aviso("Não consegui gerar o PDF. Verifique a internet."); console.error(err); }
+}
 
 if (senha) entrar(senha).catch(() => sair());
 </script>

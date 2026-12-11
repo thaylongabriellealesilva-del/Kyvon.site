@@ -150,6 +150,13 @@ async function prepararBanco() {
       ON fin_pagamentos (cliente_id, referencia) WHERE tipo = 'Pagamento semanal';
     ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS periodicidade TEXT NOT NULL DEFAULT 'mensal';
     ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS dia_semana INT;
+    ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS data_inicio DATE;
+    ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS data_fim DATE;
+    ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS recessos JSONB NOT NULL DEFAULT '[]';
+    CREATE TABLE IF NOT EXISTS fin_config (
+      chave TEXT PRIMARY KEY,
+      valor TEXT
+    );
   `);
 }
 
@@ -164,7 +171,24 @@ function lerCliente(b) {
   const periodicidade = b.periodicidade === "semanal" ? "semanal" : "mensal";
   let diaSemana = parseInt(b.dia_semana, 10);
   if (!(diaSemana >= 0 && diaSemana <= 6)) diaSemana = periodicidade === "semanal" ? 5 : null;
-  return [nome, texto(b.whatsapp, 30), texto(b.servico, 120), dinheiro(b.mensalidade), dia, b.ativo !== false, texto(b.obs, 500), periodicidade, diaSemana];
+  return [nome, texto(b.whatsapp, 30), texto(b.servico, 120), dinheiro(b.mensalidade), dia, b.ativo !== false, texto(b.obs, 500), periodicidade, diaSemana, data(b.data_inicio), data(b.data_fim), JSON.stringify(lerRecessos(b.recessos))];
+}
+
+// Recessos: períodos em que o cliente não é atendido nem paga. [{ inicio, fim }]
+function lerRecessos(lista) {
+  if (!Array.isArray(lista)) return [];
+  return lista
+    .map((r) => ({ inicio: data(r?.inicio), fim: data(r?.fim) }))
+    .filter((r) => r.inicio && r.fim && r.inicio <= r.fim)
+    .sort((a, b) => (a.inicio < b.inicio ? -1 : 1))
+    .slice(0, 30);
+}
+
+// O cliente deve ser cobrado nessa data? (depois do início, antes de parar e fora dos recessos)
+function cobravel(c, venc) {
+  if (c.data_inicio && venc < c.data_inicio) return false;
+  if (c.data_fim && venc > c.data_fim) return false;
+  return !(c.recessos || []).some((r) => venc >= r.inicio && venc <= r.fim);
 }
 
 async function lerPagamento(b) {
@@ -197,7 +221,32 @@ function hojeLocal() {
 const api = express.Router();
 api.use(exigeSenha);
 
-api.get("/ping", (req, res) => res.json({ ok: true, tipos: TIPOS, formas: FORMAS, hoje: hojeLocal() }));
+// Dados usados no recibo e no aviso de cobrança (chave Pix, nome, cidade, CPF/CNPJ)
+const CONFIG_CAMPOS = ["pix_chave", "pix_nome", "pix_cidade", "documento", "emissor_nome"];
+async function lerConfig() {
+  const r = await pool.query("SELECT chave, valor FROM fin_config WHERE chave = ANY($1)", [CONFIG_CAMPOS]);
+  const cfg = { pix_chave: "", pix_nome: "Thaylon Gabriel", pix_cidade: "Imperatriz", documento: "", emissor_nome: "Thaylon Gabriel" };
+  r.rows.forEach((l) => { cfg[l.chave] = l.valor || ""; });
+  return cfg;
+}
+
+api.get("/ping", async (req, res) => {
+  try {
+    res.json({ ok: true, tipos: TIPOS, formas: FORMAS, hoje: hojeLocal(), config: await lerConfig() });
+  } catch (e) { falha(res, e); }
+});
+
+api.put("/config", async (req, res) => {
+  try {
+    for (const campo of CONFIG_CAMPOS) {
+      if (req.body?.[campo] === undefined) continue;
+      await pool.query(
+        "INSERT INTO fin_config (chave, valor) VALUES ($1, $2) ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor",
+        [campo, texto(req.body[campo], 120)]);
+    }
+    res.json(await lerConfig());
+  } catch (e) { falha(res, e); }
+});
 
 api.get("/clientes", async (req, res) => {
   try {
@@ -214,8 +263,8 @@ api.post("/clientes", async (req, res) => {
   try {
     const v = lerCliente(req.body || {});
     const r = await pool.query(
-      `INSERT INTO fin_clientes (nome, whatsapp, servico, mensalidade, dia_vencimento, ativo, obs, periodicidade, dia_semana)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`, v);
+      `INSERT INTO fin_clientes (nome, whatsapp, servico, mensalidade, dia_vencimento, ativo, obs, periodicidade, dia_semana, data_inicio, data_fim, recessos)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`, v);
     res.json(r.rows[0]);
   } catch (e) { falha(res, e); }
 });
@@ -225,10 +274,18 @@ api.put("/clientes/:id", async (req, res) => {
     const v = lerCliente(req.body || {});
     const r = await pool.query(
       `UPDATE fin_clientes SET nome=$1, whatsapp=$2, servico=$3, mensalidade=$4, dia_vencimento=$5, ativo=$6, obs=$7,
-       periodicidade=$8, dia_semana=$9 WHERE id=$10 RETURNING *`, [...v, parseInt(req.params.id, 10)]);
-    if (!r.rows[0]) return res.status(404).json({ erro: "Cliente não encontrado" });
-    await pool.query("UPDATE fin_pagamentos SET cliente_nome = $1 WHERE cliente_id = $2", [v[0], r.rows[0].id]);
-    res.json(r.rows[0]);
+       periodicidade=$8, dia_semana=$9, data_inicio=$10, data_fim=$11, recessos=$12 WHERE id=$13 RETURNING *`, [...v, parseInt(req.params.id, 10)]);
+    const c = r.rows[0];
+    if (!c) return res.status(404).json({ erro: "Cliente não encontrado" });
+    await pool.query("UPDATE fin_pagamentos SET cliente_nome = $1 WHERE cliente_id = $2", [v[0], c.id]);
+    // Apaga cobranças automáticas EM ABERTO fora do período do cliente:
+    // antes de começar, depois de parar ou dentro de um recesso (as pagas nunca são apagadas)
+    const abertas = await pool.query(
+      `SELECT id, vencimento FROM fin_pagamentos WHERE cliente_id = $1 AND NOT pago
+         AND tipo IN ('Mensalidade', 'Pagamento semanal') AND vencimento IS NOT NULL`, [c.id]);
+    const apagar = abertas.rows.filter((p) => !cobravel(c, p.vencimento)).map((p) => p.id);
+    if (apagar.length) await pool.query("DELETE FROM fin_pagamentos WHERE id = ANY($1::int[])", [apagar]);
+    res.json({ ...c, removidas: apagar.length });
   } catch (e) { falha(res, e); }
 });
 
@@ -270,7 +327,7 @@ api.get("/resumo", async (req, res) => {
         COALESCE(SUM(valor) FILTER (WHERE NOT pago AND vencimento < $2), 0) AS atrasado,
         COUNT(*) FILTER (WHERE NOT pago AND vencimento < $2) AS qtd_atrasados
       FROM fin_pagamentos`, [mes, hoje]);
-    const rec = await pool.query("SELECT COALESCE(SUM(CASE WHEN periodicidade = 'semanal' THEN mensalidade * 52 / 12 ELSE mensalidade END),0) AS total, COUNT(*) FILTER (WHERE mensalidade > 0) AS qtd FROM fin_clientes WHERE ativo");
+    const rec = await pool.query("SELECT COALESCE(SUM(CASE WHEN periodicidade = 'semanal' THEN mensalidade * 52 / 12 ELSE mensalidade END),0) AS total, COUNT(*) FILTER (WHERE mensalidade > 0) AS qtd FROM fin_clientes WHERE ativo AND (data_fim IS NULL OR data_fim >= $1)", [hoje]);
     const ano = await pool.query(`
       SELECT to_char(pago_em,'MM') AS m, SUM(valor) AS total FROM fin_pagamentos
       WHERE pago AND to_char(pago_em,'YYYY') = $1 GROUP BY 1 ORDER BY 1`, [mes.slice(0, 4)]);
@@ -335,6 +392,7 @@ api.post("/gerar-mensalidades", async (req, res) => {
     const cli = await pool.query("SELECT * FROM fin_clientes WHERE ativo AND mensalidade > 0");
     let criadas = 0;
     const inserir = async (c, tipo, venc, ref) => {
+      if (!cobravel(c, venc)) return; // antes de começar, depois de parar ou em recesso
       const r = await pool.query(
         `INSERT INTO fin_pagamentos (cliente_id, cliente_nome, tipo, descricao, valor, vencimento, referencia)
          VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
