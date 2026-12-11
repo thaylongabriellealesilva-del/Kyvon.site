@@ -149,7 +149,7 @@ async function prepararBanco() {
   `);
 }
 
-const TIPOS = ["Mensalidade", "Taxa de criação (50% início)", "Taxa de criação (50% entrega)", "Site sem mensalidade", "Marketing digital", "Sistema / app", "Outro"];
+const TIPOS = ["Mensalidade", "Pagamento semanal", "Pagamento único", "Taxa de criação (50% início)", "Taxa de criação (50% entrega)", "Site sem mensalidade", "Marketing digital", "Sistema / app", "Outro"];
 const FORMAS = ["Pix", "Cartão de débito", "Cartão de crédito", "Dinheiro", "Outro"];
 
 function lerCliente(b) {

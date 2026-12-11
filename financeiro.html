@@ -387,7 +387,7 @@ $("listaPag").onclick = (e) => {
     const p = todos.find((x) => x.id === Number(bCobrar.dataset.cobrar)); const c = clientes.find((x) => x.id === p.cliente_id);
     let fone = String(c.whatsapp).replace(/\D/g, ""); if (fone.length <= 11) fone = "55" + fone;
     const venc = p.vencimento < HOJE ? `que venceu em ${dataBR(p.vencimento)}` : `com vencimento em ${dataBR(p.vencimento)}`;
-    const msg = `Olá, ${c.nome.split(" ")[0]}! Tudo bem? Aqui é o Thaylon, da KYVON. Passando para lembrar do pagamento de ${p.tipo.toLowerCase()}${p.descricao ? " (" + p.descricao + ")" : ""}, no valor de ${brl(p.valor)}, ${venc}. Pode pagar por Pix ou cartão. Qualquer dúvida, estou à disposição!`;
+    const msg = `Olá, ${c.nome.split(" ")[0]}! Tudo bem? Aqui é o Thaylon, da KYVON. Passando para lembrar ${p.tipo.startsWith("Pagamento") ? "do " + p.tipo.toLowerCase() : "do pagamento de " + p.tipo.toLowerCase()}${p.descricao ? " (" + p.descricao + ")" : ""}, no valor de ${brl(p.valor)}, ${venc}. Pode pagar por Pix ou cartão. Qualquer dúvida, estou à disposição!`;
     window.open("https://wa.me/" + fone + "?text=" + encodeURIComponent(msg), "_blank"); return;
   }
   const item = e.target.closest("[data-pag]");
