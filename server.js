@@ -146,6 +146,10 @@ async function prepararBanco() {
     );
     CREATE UNIQUE INDEX IF NOT EXISTS fin_mensalidade_unica
       ON fin_pagamentos (cliente_id, referencia) WHERE tipo = 'Mensalidade';
+    CREATE UNIQUE INDEX IF NOT EXISTS fin_semanal_unica
+      ON fin_pagamentos (cliente_id, referencia) WHERE tipo = 'Pagamento semanal';
+    ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS periodicidade TEXT NOT NULL DEFAULT 'mensal';
+    ALTER TABLE fin_clientes ADD COLUMN IF NOT EXISTS dia_semana INT;
   `);
 }
 
@@ -157,7 +161,10 @@ function lerCliente(b) {
   if (!nome) throw erroCliente("Informe o nome do cliente.");
   let dia = parseInt(b.dia_vencimento, 10);
   if (!(dia >= 1 && dia <= 31)) dia = null;
-  return [nome, texto(b.whatsapp, 30), texto(b.servico, 120), dinheiro(b.mensalidade), dia, b.ativo !== false, texto(b.obs, 500)];
+  const periodicidade = b.periodicidade === "semanal" ? "semanal" : "mensal";
+  let diaSemana = parseInt(b.dia_semana, 10);
+  if (!(diaSemana >= 0 && diaSemana <= 6)) diaSemana = periodicidade === "semanal" ? 5 : null;
+  return [nome, texto(b.whatsapp, 30), texto(b.servico, 120), dinheiro(b.mensalidade), dia, b.ativo !== false, texto(b.obs, 500), periodicidade, diaSemana];
 }
 
 async function lerPagamento(b) {
@@ -176,7 +183,9 @@ async function lerPagamento(b) {
   const vencimento = data(b.vencimento) || (pago ? null : hojeLocal());
   const pagoEm = pago ? data(b.pago_em) || hojeLocal() : null;
   const forma = pago ? (FORMAS.includes(b.forma) ? b.forma : "Pix") : null;
-  const referencia = tipo === "Mensalidade" ? mesValido(b.referencia) || (vencimento || pagoEm || hojeLocal()).slice(0, 7) : null;
+  const referencia = tipo === "Mensalidade"
+    ? mesValido(b.referencia) || (vencimento || pagoEm || hojeLocal()).slice(0, 7)
+    : tipo === "Pagamento semanal" ? (vencimento || pagoEm || hojeLocal()) : null;
   return { clienteId, nome, tipo, descricao: texto(b.descricao, 200), valor, vencimento, pago, pagoEm, forma, referencia, obs: texto(b.obs, 500) };
 }
 
@@ -205,8 +214,8 @@ api.post("/clientes", async (req, res) => {
   try {
     const v = lerCliente(req.body || {});
     const r = await pool.query(
-      `INSERT INTO fin_clientes (nome, whatsapp, servico, mensalidade, dia_vencimento, ativo, obs)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`, v);
+      `INSERT INTO fin_clientes (nome, whatsapp, servico, mensalidade, dia_vencimento, ativo, obs, periodicidade, dia_semana)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`, v);
     res.json(r.rows[0]);
   } catch (e) { falha(res, e); }
 });
@@ -215,8 +224,8 @@ api.put("/clientes/:id", async (req, res) => {
   try {
     const v = lerCliente(req.body || {});
     const r = await pool.query(
-      `UPDATE fin_clientes SET nome=$1, whatsapp=$2, servico=$3, mensalidade=$4, dia_vencimento=$5, ativo=$6, obs=$7
-       WHERE id=$8 RETURNING *`, [...v, parseInt(req.params.id, 10)]);
+      `UPDATE fin_clientes SET nome=$1, whatsapp=$2, servico=$3, mensalidade=$4, dia_vencimento=$5, ativo=$6, obs=$7,
+       periodicidade=$8, dia_semana=$9 WHERE id=$10 RETURNING *`, [...v, parseInt(req.params.id, 10)]);
     if (!r.rows[0]) return res.status(404).json({ erro: "Cliente não encontrado" });
     await pool.query("UPDATE fin_pagamentos SET cliente_nome = $1 WHERE cliente_id = $2", [v[0], r.rows[0].id]);
     res.json(r.rows[0]);
@@ -261,7 +270,7 @@ api.get("/resumo", async (req, res) => {
         COALESCE(SUM(valor) FILTER (WHERE NOT pago AND vencimento < $2), 0) AS atrasado,
         COUNT(*) FILTER (WHERE NOT pago AND vencimento < $2) AS qtd_atrasados
       FROM fin_pagamentos`, [mes, hoje]);
-    const rec = await pool.query("SELECT COALESCE(SUM(mensalidade),0) AS total, COUNT(*) FILTER (WHERE mensalidade > 0) AS qtd FROM fin_clientes WHERE ativo");
+    const rec = await pool.query("SELECT COALESCE(SUM(CASE WHEN periodicidade = 'semanal' THEN mensalidade * 52 / 12 ELSE mensalidade END),0) AS total, COUNT(*) FILTER (WHERE mensalidade > 0) AS qtd FROM fin_clientes WHERE ativo");
     const ano = await pool.query(`
       SELECT to_char(pago_em,'MM') AS m, SUM(valor) AS total FROM fin_pagamentos
       WHERE pago AND to_char(pago_em,'YYYY') = $1 GROUP BY 1 ORDER BY 1`, [mes.slice(0, 4)]);
@@ -278,7 +287,7 @@ api.post("/pagamentos", async (req, res) => {
       [p.clienteId, p.nome, p.tipo, p.descricao, p.valor, p.vencimento, p.pago, p.pagoEm, p.forma, p.referencia, p.obs]);
     res.json(r.rows[0]);
   } catch (e) {
-    if (e.code === "23505") return res.status(400).json({ erro: "Esse cliente já tem mensalidade lançada nesse mês." });
+    if (e.code === "23505") return res.status(400).json({ erro: "Esse cliente já tem essa cobrança lançada (mesmo mês ou mesma semana)." });
     falha(res, e);
   }
 });
@@ -293,7 +302,7 @@ api.put("/pagamentos/:id", async (req, res) => {
     if (!r.rows[0]) return res.status(404).json({ erro: "Pagamento não encontrado" });
     res.json(r.rows[0]);
   } catch (e) {
-    if (e.code === "23505") return res.status(400).json({ erro: "Esse cliente já tem mensalidade lançada nesse mês." });
+    if (e.code === "23505") return res.status(400).json({ erro: "Esse cliente já tem essa cobrança lançada (mesmo mês ou mesma semana)." });
     falha(res, e);
   }
 });
@@ -325,14 +334,26 @@ api.post("/gerar-mensalidades", async (req, res) => {
     const ultimoDia = new Date(ano, m, 0).getDate();
     const cli = await pool.query("SELECT * FROM fin_clientes WHERE ativo AND mensalidade > 0");
     let criadas = 0;
-    for (const c of cli.rows) {
-      const dia = Math.min(c.dia_vencimento || 10, ultimoDia);
-      const venc = `${mes}-${String(dia).padStart(2, "0")}`;
+    const inserir = async (c, tipo, venc, ref) => {
       const r = await pool.query(
         `INSERT INTO fin_pagamentos (cliente_id, cliente_nome, tipo, descricao, valor, vencimento, referencia)
-         VALUES ($1,$2,'Mensalidade',$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id`,
-        [c.id, c.nome, c.servico || "", c.mensalidade, venc, mes]);
+         VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
+        [c.id, c.nome, tipo, c.servico || "", c.mensalidade, venc, ref]);
       criadas += r.rowCount;
+    };
+    for (const c of cli.rows) {
+      if (c.periodicidade === "semanal") {
+        // uma cobrança em cada semana do mês, no dia da semana escolhido
+        const ds = c.dia_semana ?? 5;
+        for (let d = 1; d <= ultimoDia; d++) {
+          if (new Date(ano, m - 1, d).getDay() !== ds) continue;
+          const venc = `${mes}-${String(d).padStart(2, "0")}`;
+          await inserir(c, "Pagamento semanal", venc, venc);
+        }
+      } else {
+        const dia = Math.min(c.dia_vencimento || 10, ultimoDia);
+        await inserir(c, "Mensalidade", `${mes}-${String(dia).padStart(2, "0")}`, mes);
+      }
     }
     res.json({ criadas });
   } catch (e) { falha(res, e); }

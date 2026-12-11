@@ -80,6 +80,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .troca{display:flex;background:var(--bg);border:1px solid var(--linha);border-radius:11px;padding:4px;gap:4px}
 .troca button{flex:1;border:0;background:none;padding:10px;border-radius:8px;font-weight:700;color:var(--cinza);cursor:pointer}
+#cPer button.on{background:var(--azul);color:#fff}
 .troca button.on.p{background:var(--verde);color:#04210F}.troca button.on.a{background:var(--amarelo);color:#2A1E00}
 .rodape-modal{display:flex;gap:8px;margin-top:16px}.rodape-modal .btn{flex:1}
 /* login */
@@ -127,7 +128,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <div class="card ok"><div class="rot">Recebido</div><div class="v" id="cRecebido">–</div><div class="s">no mês</div></div>
   <div class="card pend"><div class="rot" style="color:var(--amarelo)">A receber</div><div class="v" id="cReceber">–</div><div class="s">vence no mês</div></div>
   <div class="card atr" id="cardAtr"><div class="rot" style="color:var(--vermelho)">Atrasado</div><div class="v" id="cAtrasado">–</div><div class="s" id="cAtrasadoQ">ver lista</div></div>
-  <div class="card rec"><div class="rot">Mensalidades</div><div class="v" id="cRecorrente">–</div><div class="s" id="cRecorrenteQ">por mês</div></div>
+  <div class="card rec"><div class="rot">Fixo por mês</div><div class="v" id="cRecorrente">–</div><div class="s" id="cRecorrenteQ">por mês</div></div>
  </div>
 
  <div class="grafico"><div class="rot" id="anoTit">Recebido no ano</div><div class="barras" id="barras"></div></div>
@@ -136,7 +137,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 
  <section id="abaPag">
   <div class="acoes-topo">
-   <button class="btn sec" id="gerar">Lançar mensalidades do mês</button>
+   <button class="btn sec" id="gerar">Lançar cobranças fixas do mês</button>
   </div>
   <div class="filtros" id="filtros">
    <button class="on" data-f="todos">Todos</button><button data-f="pend">A receber</button><button data-f="pago">Pagos</button><button data-f="atr">Atrasados (todos os meses)</button>
@@ -181,10 +182,13 @@ button,input,select,textarea{font:inherit;color:inherit}
  <div class="campo"><label>Nome do cliente / empresa</label><input id="cNome" required></div>
  <div class="campo"><label>WhatsApp (opcional)</label><input id="cWpp" inputmode="tel" placeholder="(99) 99999-9999"></div>
  <div class="campo"><label>Serviço (opcional)</label><input id="cServ" placeholder="Ex.: Site plano Completo, Marketing"></div>
+ <div class="campo"><label>Cobrança</label><div class="troca" id="cPer"><button type="button" data-per="mensal" class="on">Mensal</button><button type="button" data-per="semanal">Semanal</button></div></div>
  <div class="duas">
-  <div class="campo"><label>Mensalidade (R$)</label><input id="cMens" inputmode="decimal" placeholder="0,00"></div>
-  <div class="campo"><label>Dia do vencimento</label><input id="cDia" type="number" min="1" max="31" placeholder="10"></div>
+  <div class="campo"><label id="cMensRot">Valor por mês (R$)</label><input id="cMens" inputmode="decimal" placeholder="0,00"></div>
+  <div class="campo" id="boxDia"><label>Dia do vencimento</label><input id="cDia" type="number" min="1" max="31" placeholder="10"></div>
+  <div class="campo oculto" id="boxSemana"><label>Vence toda</label><select id="cSemana"><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div>
  </div>
+ <p style="font-size:12px;color:var(--cinza);margin:-4px 0 12px">Deixe o valor em branco se o cliente não tem cobrança fixa.</p>
  <div class="campo"><label>Situação</label><div class="troca"><button type="button" data-s="1" class="p">Ativo</button><button type="button" data-s="0" class="a">Inativo</button></div></div>
  <div class="campo"><label>Observação (opcional)</label><textarea id="cObs" rows="2"></textarea></div>
  <div class="rodape-modal"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn pri">Salvar</button></div>
@@ -289,10 +293,10 @@ function desenharPag() {
 }
 
 function desenharCli() {
-  if (!clientes.length) { $("listaCli").innerHTML = `<div class="vazio">Nenhum cliente cadastrado ainda.<br>Cadastre para lançar as mensalidades automaticamente.</div>`; return; }
+  if (!clientes.length) { $("listaCli").innerHTML = `<div class="vazio">Nenhum cliente cadastrado ainda.<br>Cadastre para lançar as cobranças mensais ou semanais automaticamente.</div>`; return; }
   $("listaCli").innerHTML = clientes.map((c) => `<div class="item" data-cli="${c.id}">
-    <div><div class="n">${esc(c.nome)}</div><div class="d">${esc(c.servico || "Sem serviço informado")}${c.mensalidade > 0 ? " · vence dia " + (c.dia_vencimento || 10) : ""}</div></div>
-    <div class="val">${c.mensalidade > 0 ? brl(c.mensalidade) + '<div class="d" style="font-weight:600">por mês</div>' : ""}</div>
+    <div><div class="n">${esc(c.nome)}</div><div class="d">${esc(c.servico || "Sem serviço informado")}${c.mensalidade > 0 ? (c.periodicidade === "semanal" ? " · semanal, vence toda " + DIAS[c.dia_semana ?? 5] : " · mensal, vence dia " + (c.dia_vencimento || 10)) : ""}</div></div>
+    <div class="val">${c.mensalidade > 0 ? brl(c.mensalidade) + '<div class="d" style="font-weight:600">' + (c.periodicidade === "semanal" ? "por semana" : "por mês") + '</div>' : ""}</div>
     <div class="bot">${c.ativo ? "" : '<span class="chip inat">Inativo</span>'}<span class="chip pago">Pagou ${brl(c.total_pago)}</span>${c.total_aberto > 0 ? `<span class="chip pend">Em aberto ${brl(c.total_aberto)}</span>` : ""}</div>
   </div>`).join("");
 }
@@ -319,9 +323,14 @@ function abrir(id) { $(id).classList.add("on"); }
 function fechar() { document.querySelectorAll(".fundo").forEach((f) => f.classList.remove("on")); }
 document.querySelectorAll("[data-fechar]").forEach((b) => b.onclick = fechar);
 document.querySelectorAll(".fundo").forEach((f) => f.onclick = (e) => { if (e.target === f) fechar(); });
-function troca(form, valor) { form.querySelectorAll(".troca button").forEach((b) => b.classList.toggle("on", b.dataset.s === String(valor))); }
-document.querySelectorAll(".troca button").forEach((b) => b.onclick = () => { troca(b.closest("form"), b.dataset.s); if (b.closest("#formPag")) mostraPago(); });
-const valorTroca = (form) => form.querySelector(".troca button.on")?.dataset.s === "1";
+function troca(form, valor) { form.querySelectorAll(".troca button[data-s]").forEach((b) => b.classList.toggle("on", b.dataset.s === String(valor))); }
+document.querySelectorAll(".troca button[data-s]").forEach((b) => b.onclick = () => { troca(b.closest("form"), b.dataset.s); if (b.closest("#formPag")) mostraPago(); });
+const valorTroca = (form) => form.querySelector(".troca button[data-s].on")?.dataset.s === "1";
+const DIAS = ["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+const tipoFixo = (c) => c.periodicidade === "semanal" ? "Pagamento semanal" : "Mensalidade";
+function setPer(per) { document.querySelectorAll("#cPer button").forEach((b) => b.classList.toggle("on", b.dataset.per === per)); $("boxDia").classList.toggle("oculto", per === "semanal"); $("boxSemana").classList.toggle("oculto", per !== "semanal"); $("cMensRot").textContent = per === "semanal" ? "Valor por semana (R$)" : "Valor por mês (R$)"; }
+const perAtual = () => document.querySelector("#cPer button.on")?.dataset.per || "mensal";
+document.querySelectorAll("#cPer button").forEach((b) => b.onclick = () => setPer(b.dataset.per));
 
 // Pagamento
 let editPag = null;
@@ -329,9 +338,9 @@ function mostraPago() { const p = valorTroca($("formPag")); $("boxPagoEm").class
 $("pCliente").onchange = () => {
   const outro = $("pCliente").value === "outro"; $("pClienteNome").classList.toggle("oculto", !outro);
   const c = clientes.find((x) => String(x.id) === $("pCliente").value);
-  if (c && !editPag && c.mensalidade > 0 && $("pTipo").value === "Mensalidade") $("pValor").value = paraCampo(c.mensalidade);
+  if (c && !editPag && c.mensalidade > 0) { $("pTipo").value = tipoFixo(c); $("pValor").value = paraCampo(c.mensalidade); }
 };
-$("pTipo").onchange = () => { const c = clientes.find((x) => String(x.id) === $("pCliente").value); if (c && $("pTipo").value === "Mensalidade" && !$("pValor").value && c.mensalidade > 0) $("pValor").value = paraCampo(c.mensalidade); };
+$("pTipo").onchange = () => { const c = clientes.find((x) => String(x.id) === $("pCliente").value); if (c && $("pTipo").value === tipoFixo(c) && !$("pValor").value && c.mensalidade > 0) $("pValor").value = paraCampo(c.mensalidade); };
 function abrirPag(p) {
   editPag = p || null;
   $("tPag").textContent = p ? "Editar pagamento" : "Novo pagamento";
@@ -401,8 +410,8 @@ $("formPagar").onsubmit = async (e) => {
 // Gerar mensalidades
 $("gerar").onclick = async () => {
   const [y, m] = mes.split("-").map(Number);
-  if (!confirm(`Lançar as mensalidades de ${MESES[m - 1]} para todos os clientes ativos? (quem já tem não é lançado de novo)`)) return;
-  try { const r = await chamar("/gerar-mensalidades", "POST", { mes }); aviso(r.criadas ? `${r.criadas} mensalidade(s) lançada(s)` : "Nenhuma nova mensalidade para lançar"); await carregarTudo(); } catch (err) { aviso(err.message); }
+  if (!confirm(`Lançar as cobranças fixas de ${MESES[m - 1]} para todos os clientes ativos? (mensais: 1 cobrança; semanais: 1 por semana; o que já foi lançado não se repete)`)) return;
+  try { const r = await chamar("/gerar-mensalidades", "POST", { mes }); aviso(r.criadas ? `${r.criadas} cobrança(s) lançada(s)` : "Nenhuma cobrança nova para lançar"); await carregarTudo(); } catch (err) { aviso(err.message); }
 };
 
 // Clientes
@@ -414,13 +423,14 @@ function abrirCli(c) {
   $("cNome").value = c ? c.nome : ""; $("cWpp").value = c ? c.whatsapp || "" : ""; $("cServ").value = c ? c.servico || "" : "";
   $("cMens").value = c ? paraCampo(c.mensalidade) : ""; $("cDia").value = c && c.dia_vencimento ? c.dia_vencimento : ""; $("cObs").value = c ? c.obs || "" : "";
   troca($("formCli"), !c || c.ativo ? 1 : 0);
+  setPer(c && c.periodicidade === "semanal" ? "semanal" : "mensal"); $("cSemana").value = c && c.dia_semana != null ? c.dia_semana : 5;
   abrir("mCli");
 }
 $("novoCli").onclick = () => abrirCli();
 $("listaCli").onclick = (e) => { const it = e.target.closest("[data-cli]"); if (it) abrirCli(clientes.find((c) => c.id === Number(it.dataset.cli))); };
 $("formCli").onsubmit = async (e) => {
   e.preventDefault();
-  const corpo = { nome: $("cNome").value, whatsapp: $("cWpp").value, servico: $("cServ").value, mensalidade: numero($("cMens").value) || 0, dia_vencimento: $("cDia").value, ativo: valorTroca($("formCli")), obs: $("cObs").value };
+  const corpo = { nome: $("cNome").value, whatsapp: $("cWpp").value, servico: $("cServ").value, mensalidade: numero($("cMens").value) || 0, dia_vencimento: $("cDia").value, periodicidade: perAtual(), dia_semana: Number($("cSemana").value), ativo: valorTroca($("formCli")), obs: $("cObs").value };
   try { await chamar(editCli ? "/clientes/" + editCli.id : "/clientes", editCli ? "PUT" : "POST", corpo); fechar(); aviso("Cliente salvo"); await carregarTudo(); } catch (err) { aviso(err.message); }
 };
 $("cExcluir").onclick = async () => {
